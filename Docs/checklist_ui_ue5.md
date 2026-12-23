@@ -1,6 +1,6 @@
 # Checklist de UI en UE 5.7.4
 
-Los nombres entre `< >` son de ejemplo: cámbialos por los de `HotspotActor.h` y `TfgMetricsLibrary.h`.
+Los nombres de C++ son los de `HotspotActor.h` y `TfgMetricsLibrary.h`.
 
 ## 0. Comprueba el C++
 
@@ -15,7 +15,7 @@ Los nombres entre `< >` son de ejemplo: cámbialos por los de `HotspotActor.h` y
 - [ ] Añade estos componentes, salvo los que ya cree tu clase C++:
   - **Widget** `HotspotWidget`: Widget Class = `WBP_Hotspot`, Space = **Screen**, Draw at Desired Size = activado.
   - **Sphere Collision** `Zona`: radio 200, Collision Preset = **Trigger**.
-- [ ] En **BeginPlay**: `HotspotWidget` → **Get User Widget Object** → **Cast To WBP_Hotspot** → `SetHotspotInfo(<Titulo>, <Descripcion>)`. Después, `HotspotWidget` → **Set Visibility** (false).
+- [ ] En **BeginPlay**: `HotspotWidget` → **Get User Widget Object** → **Cast To WBP_Hotspot** → `SetHotspotInfo(Title, Description)`. Después, `HotspotWidget` → **Set Visibility** (false).
 - [ ] En **On Component Begin Overlap** de `Zona`: si `Other Actor` es igual a **Get Player Pawn**, usa **Set Visibility** (true) en `HotspotWidget`.
 - [ ] En **On Component End Overlap**: la misma comprobación y **Set Visibility** (false).
 - [ ] Coloca `BP_Hotspot` en el nivel y rellena sus textos en **Details**.
@@ -27,9 +27,9 @@ Los nombres entre `< >` son de ejemplo: cámbialos por los de `HotspotActor.h` y
 
 | TextBlock | Función de `UTfgMetricsLibrary` | Formato |
 |---|---|---|
-| `Txt_FPS` | `<GetAverageFPS>` | `{0} FPS` |
-| `Txt_VRAM` | `<GetUsedVRAM>` | `{0} MB` |
-| `Txt_Gaussianas` | `<GetGaussianCount>` | `{0} gaussianas` |
+| `Txt_FPS` | `GetCurrentFPS` | `{0} FPS` |
+| `Txt_VRAM` | `GetUsedVRAM` | `{0} MB` |
+| `Txt_Gaussianas` | `GetGaussianCount` | `{0} gaussianas` |
 
 - [ ] En **Event Construct**: llama a `UpdateMetrics` y repítela con **Set Timer by Function Name** (Time = 0.25, Looping = activado).
 

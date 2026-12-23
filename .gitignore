@@ -1,0 +1,49 @@
+# --- Unreal Engine 5: carpetas generadas ---
+Binaries/
+Build/*
+!Build/*/
+Build/*/**
+!Build/*/*.ico
+DerivedDataCache/
+Intermediate/
+Saved/
+
+# --- IDEs ---
+.vs/
+.vscode/
+.idea/
+*.sln
+*.slnx
+*.suo
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+*.vcxproj
+*.vcxproj.*
+*.xcodeproj
+*.xcworkspace
+.vsconfig
+
+# --- Compilados ---
+*.slo
+*.lo
+*.o
+*.obj
+*.gch
+*.pch
+*.exe
+*.out
+*.app
+*.ipa
+
+# --- Sistema ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- 3D Gaussian Splatting (archivos pesados) ---
+*.ply
+*.spz
+*.sog
+Content/_TFG/Splats/
