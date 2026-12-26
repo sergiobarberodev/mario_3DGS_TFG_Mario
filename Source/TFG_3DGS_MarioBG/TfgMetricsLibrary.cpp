@@ -2,7 +2,12 @@
 #include "Engine/Engine.h"
 #include "GameFramework/Actor.h"
 #include "GaussianSplatComponent.h"
+#include "HAL/FileManager.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/DateTime.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "ProxyCollisionActor.h"
 #include "RHIGlobals.h"
 #include "UObject/UObjectIterator.h"
 
@@ -87,12 +92,30 @@ int32 UTfgMetricsLibrary::GetGaussianCount(const UObject* WorldContextObject)
 	return static_cast<int32>(FMath::Min<int64>(Count, MAX_int32));
 }
 
+bool UTfgMetricsLibrary::ExportBenchmarkSnapshotToCSV(const UObject* WorldContextObject, FString& FilePath)
+{
+	FilePath = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Benchmarks/benchmark.csv"));
+
+	FString Text;
+	if (!IFileManager::Get().FileExists(*FilePath))
+	{
+		Text = TEXT("fecha_hora,mapa,fps_medios,frame_ms,vram_usada_mb,n_gaussianas\n");
+	}
+	Text += FString::Printf(TEXT("%s,%s,%.2f,%.3f,%d,%d\n"),
+		*FDateTime::Now().ToString(TEXT("%Y-%m-%d %H:%M:%S")),
+		*UGameplayStatics::GetCurrentLevelName(WorldContextObject),
+		GetCurrentFPS(),
+		GetFrameTimeMs(),
+		GetUsedVRAM(),
+		GetGaussianCount(WorldContextObject));
+
+	return FFileHelper::SaveStringToFile(Text, *FilePath, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM, &IFileManager::Get(), FILEWRITE_Append);
+}
+
 bool UTfgMetricsLibrary::ToggleProxyCollisionVisibility(const UObject* WorldContextObject)
 {
-	static const FName ProxyCollisionTag(TEXT("ProxyCollision"));
-
 	TArray<AActor*> ProxyActors;
-	UGameplayStatics::GetAllActorsWithTag(WorldContextObject, ProxyCollisionTag, ProxyActors);
+	UGameplayStatics::GetAllActorsWithTag(WorldContextObject, AProxyCollisionActor::ProxyTag, ProxyActors);
 
 	const bool bAnyVisible = ProxyActors.ContainsByPredicate([](const AActor* Actor) { return !Actor->IsHidden(); });
 	for (AActor* Actor : ProxyActors)

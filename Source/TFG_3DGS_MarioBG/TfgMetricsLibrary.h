@@ -31,6 +31,15 @@ public:
 	static int32 GetGaussianCount(const UObject* WorldContextObject);
 
 	/**
+	 * Añade a Saved/Benchmarks/benchmark.csv una fila con la fecha y hora, el mapa y las métricas de este momento.
+	 * Crea la carpeta y la cabecera la primera vez.
+	 * @param FilePath Ruta completa del CSV.
+	 * @return false si no se ha podido escribir, por ejemplo porque el CSV está abierto en Excel.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "TFG|Metrics", meta = (WorldContext = "WorldContextObject"))
+	static bool ExportBenchmarkSnapshotToCSV(const UObject* WorldContextObject, FString& FilePath);
+
+	/**
 	 * Alterna la visibilidad de los actores con el tag "ProxyCollision" sin tocar su colisión.
 	 * Si alguno está visible, los oculta todos; si no, los muestra todos.
 	 * @return true si han quedado visibles.
