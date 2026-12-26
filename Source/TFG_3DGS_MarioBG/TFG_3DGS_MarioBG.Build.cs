@@ -9,7 +9,7 @@ public class TFG_3DGS_MarioBG : ModuleRules
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine" });
 
 		// Gaussians y GaussiansRenderer son módulos del plugin StarLightGS (GetGaussianCount).
-		PrivateDependencyModuleNames.AddRange(new string[] { "RHI", "GameplayTags", "Gaussians", "GaussiansRenderer" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "InputCore", "RHI", "GameplayTags", "Gaussians", "GaussiansRenderer" });
 
 		if (Target.Platform == UnrealTargetPlatform.Win64)
 		{

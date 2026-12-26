@@ -4,19 +4,19 @@ Los datos marcados como `[PENDIENTE CAPTURA PITIEGUA]` dependen de la captura fi
 
 ## 1. Arquitectura del proyecto en Unreal Engine 5.7.4
 
-La aplicación es un proyecto de Unreal Engine 5.7.4 creado a partir de la plantilla First Person. De ella conservo el personaje, el `PlayerController` y Enhanced Input. Sobre esa base he añadido un módulo propio de C++, `TFG_3DGS_MarioBG`, y el plugin StarLightGS, que importa y dibuja los splats.
+La aplicación es un proyecto de Unreal Engine 5.7.4 creado a partir de la plantilla First Person. De ella conservo el personaje, el movimiento y Enhanced Input. Sobre esa base he añadido un módulo propio de C++, `TFG_3DGS_MarioBG`, y el plugin StarLightGS, que importa y dibuja los splats.
 
-He separado el trabajo entre C++ y Blueprints con un criterio concreto. En C++ está lo que necesita acceder al motor o debe comportarse igual en todos los niveles: los datos de los hotspots, las métricas y la colisión. En Blueprints está lo que cambio a menudo mientras diseño: las teclas, los widgets y su aspecto.
+He separado el trabajo entre C++ y Blueprints con un criterio concreto. En C++ está lo que necesita acceder al motor o debe comportarse igual en todos los niveles: los datos de los hotspots, las métricas, la colisión, el HUD y las teclas. En Blueprints queda lo que ya traía la plantilla: el personaje, el movimiento y el modo de juego.
 
 | Elemento | Dónde está | Motivo |
 |---|---|---|
 | Datos y audio de los hotspots | C++ (`AHotspotActor`) | Todos los hotspots comparten la misma estructura |
-| Ventana de información | Blueprint (`WBP_Hotspot`) | Su diseño se ajusta sin compilar |
+| HUD y ventana de información | C++ (`ATfgHUD`) | Funciona en cualquier nivel sin crear widgets |
+| Teclas `E`, `Tab` y `F9` | C++ (`ATfgPlayerController`) | `BP_FirstPersonPlayerController` hereda de esta clase y conserva el movimiento |
 | FPS, VRAM y número de gaussianas | C++ (`UTfgMetricsLibrary`) | Blueprint no tiene acceso a DXGI ni a los datos del plugin |
-| Panel de métricas y teclas | Blueprint (`WBP_Metrics`, `BP_FirstPersonPlayerController`) | Solo muestran valores y llaman a funciones |
 | Colisión de los splats | C++ (`AProxyCollisionActor`) | La configuración correcta viene puesta y no depende de cada nivel |
 
-El punto de unión es `AHotspotActor::OnInteract`, declarado como `BlueprintImplementableEvent` y `BlueprintCallable`. C++ define que un hotspot puede activarse, y el Blueprint hijo decide qué ocurre.
+`AHotspotActor::OnInteract` queda como punto de ampliación. Está declarado como `BlueprintImplementableEvent` y `BlueprintCallable`, así que un Blueprint hijo puede definir una ventana distinta sin tocar el C++.
 
 El módulo es de tipo `Runtime`, así que se incluye en la aplicación empaquetada. Tiene dos targets, uno de juego y otro de editor, ambos con `BuildSettingsVersion.V6` y el orden de inclusión de la versión 5.7.
 
@@ -136,7 +136,7 @@ Representa un punto de interés. Guarda un título, una descripción, una imagen
 
 Su raíz es una esfera de 150 cm de radio con el perfil de colisión `Trigger`. Genera eventos cuando el jugador entra o sale, pero no le bloquea el paso. El actor no usa `Tick`, así que no consume tiempo de CPU mientras nadie interactúa con él.
 
-`GetTypeColor` devuelve un color para cada categoría. Lo usan el widget y la propia esfera, de modo que en el editor se distinguen los tipos a simple vista. `PlayAudio` y `StopAudio` controlan un `UAudioComponent` que no se activa solo. Si el hotspot no tiene sonido, `PlayAudio` no hace nada.
+`GetTypeColor` devuelve un color para cada categoría. Lo usan el HUD y la propia esfera, de modo que los tipos se distinguen a simple vista en el juego y en el editor. `PlayAudio` y `StopAudio` controlan un `UAudioComponent` que no se activa solo. Si el hotspot no tiene sonido, `PlayAudio` no hace nada.
 
 ### 4.2 `UTfgMetricsLibrary`
 
@@ -184,6 +184,14 @@ El constructor deja preparado todo lo necesario:
 Al mostrarlo se usa un material translúcido sin iluminación, con el color y la opacidad de `DebugColor`. Este material se compone después de la profundidad de campo. Como los splats sin reiluminación se dibujan antes del posprocesado, la caja se ve por delante de ellos.
 
 Para validarlo he creado el nivel `Lvl_Pruebas`. Su suelo y su fachada visibles no tienen colisión, igual que un splat, y encima hay dos proxies ocultos. El personaje se mantiene sobre el suelo, y al alternar la visibilidad las cajas aparecen también por delante de un splat de prueba.
+
+### 4.4 `ATfgPlayerController` y `ATfgHUD`
+
+`ATfgPlayerController` atiende las teclas. Con `E` lanza un rayo desde la cámara, de 10 m por defecto. La esfera de un hotspot no bloquea ningún canal, así que el rayo busca por tipo de objeto y se detiene en la primera superficie que tape la vista. Si atraviesa varias esferas, elige el hotspot más centrado en la mira.
+
+`ATfgHUD` dibuja sobre `UCanvas` las métricas, la ayuda de teclas, un marcador por hotspot y el panel del que esté abierto. Las métricas se actualizan cuatro veces por segundo para que se puedan leer. Todas las medidas se escalan con el alto de la pantalla.
+
+Lo he probado en `Lvl_FirstPerson` simulando las pulsaciones: `E` abre el hotspot al que se apunta y lo cierra al repetirla, `Tab` muestra y oculta las dos cajas, `F9` añade una fila al CSV y el movimiento de la plantilla sigue funcionando.
 
 ## 5. Resultados finales
 

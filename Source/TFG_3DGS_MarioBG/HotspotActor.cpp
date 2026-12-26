@@ -53,3 +53,19 @@ FLinearColor AHotspotActor::GetTypeColor() const
 		return FLinearColor::White;
 	}
 }
+
+FText AHotspotActor::GetTypeName() const
+{
+	// Escrito aquí porque el DisplayName del enum solo existe en el editor, no en el juego empaquetado.
+	switch (HotspotType)
+	{
+	case EHotspotType::Historia:
+		return INVTEXT("Historia");
+	case EHotspotType::Arquitectura:
+		return INVTEXT("Arquitectura");
+	case EHotspotType::DetalleTecnico:
+		return INVTEXT("Detalle técnico");
+	default:
+		return FText::GetEmpty();
+	}
+}

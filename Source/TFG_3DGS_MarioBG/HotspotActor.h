@@ -60,6 +60,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Hotspot")
 	FLinearColor GetTypeColor() const;
 
+	/** Nombre de HotspotType para mostrarlo en pantalla. */
+	UFUNCTION(BlueprintPure, Category = "Hotspot")
+	FText GetTypeName() const;
+
 protected:
 	/** Zona de interacción: solo genera eventos de overlap, no bloquea al jugador. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Hotspot")

@@ -1,81 +1,47 @@
-# Guía de Blueprints: `F9`, `Tab` y `E`
+# Guía de uso en Play: `E`, `Tab` y `F9`
 
-Sustituye a los apartados 1 y 3 de `checklist_ui_ue5.md`. El widget `WBP_Metrics` se crea como dice su apartado 2.
+El HUD y las tres teclas están hechos en C++ (`ATfgHUD` y `ATfgPlayerController`). No hay que crear widgets ni conectar nodos.
 
-Las tres teclas están libres en la plantilla. En cada grafo, clic derecho y busca el nombre del nodo. Las teclas aparecen en **Input > Keyboard Events**.
+Sustituye a los apartados 1, 2 y 3 de `checklist_ui_ue5.md`. No montes además esos nodos: cada tecla actuaría dos veces.
 
-## 1. `F9`: guardar una medición
+## 1. Escena de prueba
 
-En `BP_FirstPersonPlayerController`:
+1. Abre `Lvl_FirstPerson`.
+2. **Tools > Execute Python Script…** y elige `Tools/setup_test_scene.py`.
+3. Guarda con `Ctrl+S` y dale a **Play**.
 
-```text
-F9 (Pressed)
-  → Export Benchmark Snapshot To CSV
-  → Branch (Condition = Return Value)
-      True  → Print String (In String = File Path)
-      False → Print String ("No se ha guardado. ¿Está abierto el CSV en Excel?")
-```
+Coloca 3 hotspots y 2 colisiones proxy delante del PlayerStart, en la carpeta `TFG_Prueba` del Outliner. Si lo ejecutas otra vez, sustituye solo los que creó él. Los textos son de ejemplo: cámbialos en **Title** y **Description** de cada hotspot.
 
-Cada pulsación añade una fila a `Saved/Benchmarks/benchmark.csv`:
+## 2. Teclas
 
-`fecha_hora, mapa, fps_medios, frame_ms, vram_usada_mb, n_gaussianas`
+| Tecla | Qué hace |
+|---|---|
+| `E` | Abre el hotspot al que apuntas, hasta 10 m. Otra vez `E`, o `E` sin apuntar a ninguno, lo cierra |
+| `Tab` | Muestra u oculta las cajas de colisión |
+| `F9` | Añade una fila a `Saved/Benchmarks/benchmark.csv` |
+
+El alcance de `E` es **Interaction Distance**, en `BP_FirstPersonPlayerController`.
+
+## 3. Medir con `F9`
+
+Columnas: `fecha_hora, mapa, fps_medios, frame_ms, vram_usada_mb, n_gaussianas`
 
 Para que los datos sirvan en la memoria:
 
 - Mide en **Play > Standalone Game**. En el visor, la VRAM y los FPS incluyen el editor.
-- Mide con las métricas y las cajas ocultas (`Tab`), porque también cuestan tiempo de GPU.
+- Mide con las cajas ocultas (`Tab`), porque también cuestan tiempo de GPU. El HUD se oculta con el comando de consola `ShowHUD`.
 - `fps_medios` es la media de unos 10 fotogramas. Quédate quieto y pulsa `F9` de 3 a 5 veces en cada punto, con 2 segundos entre pulsaciones.
 - Unreal ya usa `F9` para hacer una captura de pantalla, así que cada fila tendrá su imagen en `Saved/Screenshots/`.
 - `Saved/` no se sube a Git. Copia el CSV a `Docs/` cuando tengas los datos buenos.
 - En Excel en español, ábrelo con **Datos > De texto/CSV**, para que separe bien las columnas y los decimales.
 
-## 2. `Tab`: métricas y cajas de colisión
+## 4. Opcional: una ventana propia para los hotspots
 
-En `BP_FirstPersonPlayerController`, al final del **Event BeginPlay** que ya existe:
+Solo si más adelante quieres un diseño distinto al del HUD. Pon antes **Interaction Distance** a 0, para que la `E` de C++ no abra también su panel.
 
-```text
-→ Create Widget (Class = WBP_Metrics, Owning Player = Self)
-→ Promote to Variable (MetricsWidget)
-→ Add to Viewport
-→ Set Visibility (Target = MetricsWidget, In Visibility = Collapsed)
-```
-
-Y en el mismo grafo:
+Crea `BP_Hotspot`, hijo de `HotspotActor`, con un componente **Widget** llamado `HotspotWidget` (Space = **Screen**, Visible = desactivado). En su grafo:
 
 ```text
-Tab (Pressed)
-  → Flip Flop
-      A → Set Visibility (Target = MetricsWidget, Not Hit-Testable (Self & All Children))
-      B → Set Visibility (Target = MetricsWidget, Collapsed)
-  → (A y B) Toggle Proxy Collision Visibility
-```
-
-## 3. `E`: abrir un hotspot
-
-Crea `BP_Hotspot`, hijo de `HotspotActor`. La esfera (`InteractionSphere`) y el audio (`AudioComponent`) ya vienen de C++. Añade solo un componente **Widget** llamado `HotspotWidget`:
-
-- Widget Class = `WBP_Hotspot`
-- Space = **Screen**
-- Draw at Desired Size = activado
-- Visible = desactivado
-
-`WBP_Hotspot` lleva dos TextBlock (`Txt_Titulo` y `Txt_Descripcion`) y esta función:
-
-```text
-SetHotspotInfo (Titulo: Text, Descripcion: Text, Color: Linear Color)
-  → Set Text (Txt_Titulo, Titulo)
-  → Set Text (Txt_Descripcion, Descripcion)
-  → Set Color and Opacity (Txt_Titulo, Make SlateColor (Specified Color = Color))
-```
-
-En `BP_Hotspot`:
-
-```text
-Event BeginPlay
-  → Get User Widget Object (Target = HotspotWidget)
-  → Cast To WBP_Hotspot
-  → SetHotspotInfo (Title, Description, Get Type Color)
-
 On Component Begin Overlap (InteractionSphere)
   → Branch (Other Actor == Get Player Pawn)
       True → Enable Input (Player Controller = Get Player Controller)
@@ -96,17 +62,8 @@ Event On Interact
       False → Stop Audio
 ```
 
-En cada hotspot del nivel rellena **Title**, **Description**, **Hotspot Type** y, si quieres, **Sound**.
+## 5. Colisiones en el nivel de Pitiegua
 
-Para mostrar solo un tipo: **Get All Actors Of Class** (`BP_Hotspot`) → **For Each Loop** → **Set Actor Enable Collision** (New Actor Enable Collision = `Hotspot Type` == el tipo elegido). Los demás dejan de responder a `E`.
+Arrastra `ProxyCollisionActor` desde **Place Actors** y escálalo sobre el suelo y las fachadas. Con escala 1 mide 1 metro. `Debug Color` cambia su color.
 
-## 4. Prueba en `Lvl_Pruebas`
-
-Abre `Content/_TFG/Maps/Lvl_Pruebas`. El suelo y la fachada que se ven no tienen colisión, como un splat. Lo que te sostiene son dos `ProxyCollisionActor`.
-
-- [ ] Andas por el suelo y chocas con la fachada.
-- [ ] `Tab` muestra las métricas y las cajas translúcidas. Otra vez `Tab` las oculta.
-- [ ] `F9` muestra la ruta del CSV y añade una fila.
-- [ ] Al acercarte a un `BP_Hotspot`, `E` abre y cierra el texto. Al alejarte se cierra solo.
-
-En el nivel de Pitiegua, arrastra `ProxyCollisionActor` desde **Place Actors** y escálalo sobre el suelo y las fachadas. Con escala 1 mide 1 metro. `Debug Color` cambia su color.
+En `Content/_TFG/Maps/Lvl_Pruebas` hay un ejemplo: el suelo y la fachada que se ven no tienen colisión, como un splat, y lo que te sostiene son dos proxies.
