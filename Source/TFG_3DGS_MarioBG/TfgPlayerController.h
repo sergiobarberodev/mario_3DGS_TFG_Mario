@@ -33,7 +33,7 @@ private:
 	void Interact();
 	void ToggleProxyCollision();
 	void SaveBenchmark();
-	void ShowMessage(const TCHAR* Message) const;
+	void ShowMessage(const FString& Message, bool bIsError = false) const;
 
 	TWeakObjectPtr<AHotspotActor> OpenHotspot;
 };

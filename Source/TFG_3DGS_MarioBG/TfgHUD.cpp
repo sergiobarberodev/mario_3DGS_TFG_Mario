@@ -3,22 +3,24 @@
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "HotspotActor.h"
 #include "TfgMetricsLibrary.h"
 #include "TfgPlayerController.h"
 
-static const FLinearColor PanelColor(0.f, 0.f, 0.f, 0.6f);
+static const FLinearColor PanelColor(0.f, 0.f, 0.f, 0.7f);
 
 static FString GetDisplayTitle(const AHotspotActor& Hotspot)
 {
 	return Hotspot.Title.IsEmpty() ? FString(TEXT("(sin título)")) : Hotspot.Title.ToString();
 }
 
-void ATfgHUD::ShowMessage(const FString& Text)
+void ATfgHUD::ShowMessage(const FString& Text, bool bIsError)
 {
 	Message = Text;
+	MessageColor = bIsError ? FLinearColor(1.f, 0.3f, 0.25f) : FLinearColor(0.4f, 1.f, 0.4f);
 	MessageEndTime = GetWorld()->GetRealTimeSeconds() + 2.5;
 }
 
@@ -38,7 +40,7 @@ void ATfgHUD::DrawHUD()
 	DrawCenteredLabel(TEXT("[E] Interactuar | [Tab] Mostrar/ocultar colisiones | [F9] Guardar CSV"), FLinearColor::White, 1035.f, 24.f);
 	if (GetWorld()->GetRealTimeSeconds() < MessageEndTime)
 	{
-		DrawCenteredLabel(Message, FLinearColor(0.4f, 1.f, 0.4f), 120.f, 34.f);
+		DrawMessage();
 	}
 }
 
@@ -98,26 +100,61 @@ void ATfgHUD::DrawOpenHotspot(const ATfgPlayerController& Controller)
 	constexpr float Width = 1000.f;
 	constexpr float Padding = 25.f;
 	constexpr float LineHeight = 34.f;
+	constexpr float DescriptionTop = 85.f;
+	constexpr float BarWidth = 12.f;
+	constexpr float BorderWidth = 3.f;
 
-	FTextSizingParameters Sizing(0.f, 0.f, (Width - 2.f * Padding) * Unit, 0.f, GEngine->GetMediumFont());
+	// La imagen va a la derecha, sin deformarse, en un hueco de 300 x 220.
+	FVector2f ImageSize = FVector2f::ZeroVector;
+	if (UTexture2D* const Image = Hotspot->Image)
+	{
+		ImageSize = FVector2f(Image->GetSizeX(), Image->GetSizeY());
+		ImageSize *= FMath::Min(300.f / ImageSize.X, 220.f / ImageSize.Y);
+		Image->SetForceMipLevelsToBeResident(1.f); // El streaming de texturas no tiene en cuenta el HUD
+	}
+	const float TextWidth = Width - BarWidth - 2.f * Padding - (Hotspot->Image ? ImageSize.X + Padding : 0.f);
+
+	FTextSizingParameters Sizing(0.f, 0.f, TextWidth * Unit, 0.f, GEngine->GetMediumFont());
 	Sizing.Scaling = FVector2D(GetFontScale(28.f));
 	TArray<FWrappedStringElement> Lines;
 	Canvas->WrapString(Sizing, 0.f, Hotspot->Description.ToString(), Lines);
 
-	const float Height = 2.f * Padding + 85.f + LineHeight * Lines.Num();
-	const float X = (Canvas->ClipX / Unit - Width) / 2.f;
-	float Y = 1000.f - Height;
+	const FLinearColor Color = Hotspot->GetTypeColor();
+	const float Height = 2.f * Padding + FMath::Max(DescriptionTop + LineHeight * Lines.Num(), ImageSize.Y);
+	const float Left = (Canvas->ClipX / Unit - Width) / 2.f;
+	const float Top = 1000.f - Height;
 
-	DrawRect(PanelColor, X * Unit, Y * Unit, Width * Unit, Height * Unit);
-	DrawRect(Hotspot->GetTypeColor(), X * Unit, Y * Unit, 6.f * Unit, Height * Unit);
+	// Fondo, borde y barra lateral con el color de la categoría
+	DrawRect(PanelColor, Left * Unit, Top * Unit, Width * Unit, Height * Unit);
+	DrawRect(Color, Left * Unit, Top * Unit, BarWidth * Unit, Height * Unit);
+	DrawRect(Color, Left * Unit, Top * Unit, Width * Unit, BorderWidth * Unit);
+	DrawRect(Color, Left * Unit, (Top + Height - BorderWidth) * Unit, Width * Unit, BorderWidth * Unit);
+	DrawRect(Color, (Left + Width - BorderWidth) * Unit, Top * Unit, BorderWidth * Unit, Height * Unit);
 
-	Y += Padding;
-	DrawLabel(GetDisplayTitle(*Hotspot), FLinearColor::White, X + Padding, Y, 40.f);
-	DrawLabel(Hotspot->GetTypeName().ToString(), Hotspot->GetTypeColor(), X + Padding, Y + 45.f, 26.f);
+	if (Hotspot->Image)
+	{
+		DrawTexture(Hotspot->Image, (Left + Width - Padding - ImageSize.X) * Unit, (Top + Padding) * Unit, ImageSize.X * Unit, ImageSize.Y * Unit, 0.f, 0.f, 1.f, 1.f);
+	}
+
+	const float TextLeft = Left + BarWidth + Padding;
+	const float TextTop = Top + Padding;
+	const FString Title = GetDisplayTitle(*Hotspot);
+	const float TitleHeight = 40.f * FMath::Min(1.f, TextWidth / GetLabelWidth(Title, 40.f)); // Un título largo se encoge
+	DrawLabel(Title, FLinearColor::White, TextLeft, TextTop, TitleHeight);
+	DrawLabel(Hotspot->GetTypeName().ToString(), Color, TextLeft, TextTop + 45.f, 26.f);
 	for (int32 Index = 0; Index < Lines.Num(); ++Index)
 	{
-		DrawLabel(Lines[Index].Value, FLinearColor::White, X + Padding, Y + 85.f + LineHeight * Index, 28.f);
+		DrawLabel(Lines[Index].Value, FLinearColor::White, TextLeft, TextTop + DescriptionTop + LineHeight * Index, 28.f);
 	}
+}
+
+void ATfgHUD::DrawMessage()
+{
+	const float Width = GetLabelWidth(Message, 34.f) + 60.f;
+	const float Left = (Canvas->ClipX / Unit - Width) / 2.f;
+	DrawRect(PanelColor, Left * Unit, 110.f * Unit, Width * Unit, 60.f * Unit);
+	DrawRect(MessageColor, Left * Unit, 166.f * Unit, Width * Unit, 4.f * Unit);
+	DrawCenteredLabel(Message, MessageColor, 120.f, 34.f);
 }
 
 void ATfgHUD::DrawLabel(const FString& Text, const FLinearColor& Color, float X, float Y, float Height)
@@ -130,10 +167,15 @@ void ATfgHUD::DrawLabel(const FString& Text, const FLinearColor& Color, float X,
 
 void ATfgHUD::DrawCenteredLabel(const FString& Text, const FLinearColor& Color, float Y, float Height)
 {
+	DrawLabel(Text, Color, (Canvas->ClipX / Unit - GetLabelWidth(Text, Height)) / 2.f, Y, Height);
+}
+
+float ATfgHUD::GetLabelWidth(const FString& Text, float Height) const
+{
 	float Width = 0.f;
 	float Unused = 0.f;
 	GetTextSize(Text, Width, Unused, nullptr, GetFontScale(Height));
-	DrawLabel(Text, Color, (Canvas->ClipX - Width) / (2.f * Unit), Y, Height);
+	return Width / Unit;
 }
 
 float ATfgHUD::GetFontScale(float Height) const

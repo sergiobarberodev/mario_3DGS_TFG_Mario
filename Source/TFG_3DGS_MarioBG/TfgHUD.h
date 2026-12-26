@@ -15,17 +15,20 @@ class TFG_3DGS_MARIOBG_API ATfgHUD : public AHUD
 public:
 	virtual void DrawHUD() override;
 
-	/** Muestra un aviso durante unos segundos. */
-	void ShowMessage(const FString& Text);
+	/** Muestra un aviso durante 2,5 segundos: en verde, o en rojo si es un error. */
+	void ShowMessage(const FString& Text, bool bIsError = false);
 
 private:
 	void DrawMetrics();
 	void DrawHotspotMarkers(const ATfgPlayerController& Controller);
 	void DrawOpenHotspot(const ATfgPlayerController& Controller);
+	void DrawMessage();
 
 	/** Las medidas del HUD están pensadas para 1080 px de alto y se multiplican por Unit. */
 	void DrawLabel(const FString& Text, const FLinearColor& Color, float X, float Y, float Height);
 	void DrawCenteredLabel(const FString& Text, const FLinearColor& Color, float Y, float Height);
+	/** Ancho de un texto, en las mismas unidades que las demás medidas. */
+	float GetLabelWidth(const FString& Text, float Height) const;
 	float GetFontScale(float Height) const;
 
 	float Unit = 1.f;
@@ -34,5 +37,6 @@ private:
 	double NextMetricsUpdate = 0.0;
 
 	FString Message;
+	FLinearColor MessageColor;
 	double MessageEndTime = 0.0;
 };

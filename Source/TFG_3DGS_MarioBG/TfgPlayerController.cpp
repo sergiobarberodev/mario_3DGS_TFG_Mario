@@ -4,6 +4,7 @@
 #include "Engine/World.h"
 #include "HotspotActor.h"
 #include "InputCoreTypes.h"
+#include "Misc/Paths.h"
 #include "TfgHUD.h"
 #include "TfgMetricsLibrary.h"
 
@@ -81,20 +82,26 @@ void ATfgPlayerController::Interact()
 void ATfgPlayerController::ToggleProxyCollision()
 {
 	const bool bVisible = UTfgMetricsLibrary::ToggleProxyCollisionVisibility(this);
-	ShowMessage(bVisible ? TEXT("Colisiones visibles") : TEXT("Colisiones ocultas"));
+	ShowMessage(bVisible ? TEXT("Colisiones ProxyCollision: visibles") : TEXT("Colisiones ProxyCollision: ocultas"));
 }
 
 void ATfgPlayerController::SaveBenchmark()
 {
 	FString FilePath;
-	const bool bSaved = UTfgMetricsLibrary::ExportBenchmarkSnapshotToCSV(this, FilePath);
-	ShowMessage(bSaved ? TEXT("Benchmark guardado") : TEXT("No se ha guardado. ¿Está abierto el CSV en Excel?"));
+	if (UTfgMetricsLibrary::ExportBenchmarkSnapshotToCSV(this, FilePath))
+	{
+		ShowMessage(TEXT("Benchmark guardado en ") + FPaths::GetCleanFilename(FilePath));
+	}
+	else
+	{
+		ShowMessage(TEXT("No se ha guardado. ¿Está abierto el CSV en Excel?"), true);
+	}
 }
 
-void ATfgPlayerController::ShowMessage(const TCHAR* Message) const
+void ATfgPlayerController::ShowMessage(const FString& Message, bool bIsError) const
 {
 	if (ATfgHUD* Hud = GetHUD<ATfgHUD>())
 	{
-		Hud->ShowMessage(Message);
+		Hud->ShowMessage(Message, bIsError);
 	}
 }

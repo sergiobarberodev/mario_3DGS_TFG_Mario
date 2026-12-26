@@ -10,17 +10,24 @@ Sustituye a los apartados 1, 2 y 3 de `checklist_ui_ue5.md`. No montes además e
 2. **Tools > Execute Python Script…** y elige `Tools/setup_test_scene.py`.
 3. Guarda con `Ctrl+S` y dale a **Play**.
 
-Coloca 3 hotspots y 2 colisiones proxy delante del PlayerStart, en la carpeta `TFG_Prueba` del Outliner. Si lo ejecutas otra vez, sustituye solo los que creó él. Los textos son de ejemplo: cámbialos en **Title** y **Description** de cada hotspot.
+Coloca 3 hotspots y 2 colisiones proxy delante del PlayerStart, en la carpeta `TFG_Prueba` del Outliner. Si lo ejecutas otra vez:
+
+- Sustituye los que creó él. Los textos vuelven a ser los del script, así que cámbialos en `Tools/setup_test_scene.py`. La imagen que hayas puesto se conserva.
+- Borra los hotspots vacíos del nivel: los que no tienen título, descripción, imagen ni sonido.
+
+Para que el panel muestre una foto, impórtala en Unreal y asígnala en **Image** del hotspot. Sale a la derecha del texto, sin deformarse.
 
 ## 2. Teclas
 
 | Tecla | Qué hace |
 |---|---|
 | `E` | Abre el hotspot al que apuntas, hasta 10 m. Otra vez `E`, o `E` sin apuntar a ninguno, lo cierra |
-| `Tab` | Muestra u oculta las cajas de colisión |
-| `F9` | Añade una fila a `Saved/Benchmarks/benchmark.csv` |
+| `Tab` | Muestra u oculta las cajas de colisión y avisa de cómo han quedado |
+| `F9` | Añade una fila a `Saved/Benchmarks/benchmark.csv` y lo confirma. Si el CSV está abierto en Excel, avisa en rojo |
 
 El alcance de `E` es **Interaction Distance**, en `BP_FirstPersonPlayerController`.
+
+El borde del panel indica la categoría: ámbar para Historia, azul para Arquitectura y verde para Detalle técnico.
 
 ## 3. Medir con `F9`
 

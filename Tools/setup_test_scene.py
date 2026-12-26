@@ -1,8 +1,9 @@
 """Coloca en el nivel abierto 3 hotspots y 2 colisiones proxy de prueba, delante del PlayerStart.
 
 Uso: en Unreal, con el nivel abierto, Tools > Execute Python Script... y elige este archivo.
-Después guarda el nivel con Ctrl+S. Si lo ejecutas otra vez, sustituye los actores que creó antes.
-Se puede deshacer con Ctrl+Z.
+Después guarda el nivel con Ctrl+S. Si lo ejecutas otra vez, sustituye los actores que creó antes y
+conserva la imagen (Image) que hayas puesto en cada hotspot. También borra los hotspots vacíos, es decir,
+sin título, descripción, imagen ni sonido. Se puede deshacer con Ctrl+Z.
 """
 
 import unreal
@@ -11,16 +12,21 @@ TAG = "TfgEscenaPrueba"  # Marca lo que crea este script, para no tocar nada má
 FOLDER = "TFG_Prueba"
 
 # Posiciones en cm respecto al PlayerStart: (delante, derecha, altura sobre el suelo)
+# Fuente de los textos: es.wikipedia.org/wiki/Pitiegua, que cita a Salamanca24horas y a A. Ledesma,
+# "Durmiendo el sueño de los justos: un templo mudéjar inédito en Salamanca", Salamanca 58 (2013).
 HOTSPOTS = [
-    (unreal.HotspotType.HISTORIA, (450, -300, 130), "Pitiegua en 1812",
-     "[Texto de ejemplo] El 22 de julio de 1812 se libró la batalla de los Arapiles, al sur de Salamanca. "
-     "Aquí irá lo que ocurrió en Pitiegua durante aquella campaña."),
-    (unreal.HotspotType.ARQUITECTURA, (450, 0, 130), "Fachada de Pitiegua",
-     "[Texto de ejemplo] Aquí irán los materiales, la época y las reformas del edificio que se ve delante, "
-     "y qué aspecto pudo tener en 1812."),
-    (unreal.HotspotType.DETALLE_TECNICO, (450, 300, 130), "Cómo se ha digitalizado",
-     "[Texto de ejemplo] Esta zona se reconstruye con 3D Gaussian Splatting a partir de fotografías. "
-     "Aquí irán el número de fotos, el tiempo de entrenamiento y las gaussianas."),
+    (unreal.HotspotType.HISTORIA, (450, -300, 130), "Wellington en Pitiegua",
+     "Durante la Guerra de la Independencia, Wellington se alojó en Pitiegua y escribió varias cartas "
+     "desde aquí los días 7 y 8 de noviembre de 1812. En julio de ese año había vencido al ejército "
+     "francés de Marmont en la batalla de los Arapiles, al sur de Salamanca."),
+    (unreal.HotspotType.ARQUITECTURA, (450, 0, 130), "Iglesia de San Miguel Arcángel",
+     "La construcción original es de los siglos XII y XIII, de traza mudéjar. Varias reformas han "
+     "cambiado mucho su aspecto. En 1812, cuando Wellington se alojó en el pueblo, ya llevaba "
+     "siglos en pie."),
+    (unreal.HotspotType.DETALLE_TECNICO, (450, 300, 130), "Pitiegua en gaussianas",
+     "El pueblo se fotografía y se reconstruye con 3D Gaussian Splatting. Cada gaussiana guarda su "
+     "posición, tamaño, color y opacidad. Como no forman una superficie, el suelo y las fachadas "
+     "llevan cajas de colisión invisibles: pulsa Tab para verlas."),
 ]
 
 # (nombre, posición, escala). Con escala 1, la caja mide 1 m
@@ -28,6 +34,12 @@ PROXIES = [
     ("Proxy_Pared", (1000, 0, 150), unreal.Vector(0.2, 4, 3)),
     ("Proxy_Bloque", (1000, 500, 75), unreal.Vector(1.5, 1.5, 1.5)),
 ]
+
+
+def is_empty(hotspot):
+    texts = (hotspot.get_editor_property(name) for name in ("title", "description"))
+    assets = (hotspot.get_editor_property(name) for name in ("image", "sound"))
+    return all(str(text).strip() == "" for text in texts) and all(asset is None for asset in assets)
 
 
 def main():
@@ -61,6 +73,14 @@ def main():
         return actor
 
     with unreal.ScopedEditorTransaction("Escena de prueba del TFG"):
+        images = {}
+        empty = []
+        for old in unreal.GameplayStatics.get_all_actors_of_class(world, unreal.HotspotActor):
+            if old.actor_has_tag(TAG):
+                images[old.get_editor_property("hotspot_type")] = old.get_editor_property("image")
+            elif is_empty(old):
+                empty.append(old.get_actor_label())
+                actors.destroy_actor(old)
         for old in unreal.GameplayStatics.get_all_actors_with_tag(world, TAG):
             actors.destroy_actor(old)
 
@@ -69,10 +89,13 @@ def main():
             hotspot.set_editor_property("hotspot_type", hotspot_type)
             hotspot.set_editor_property("title", title)
             hotspot.set_editor_property("description", description)
+            hotspot.set_editor_property("image", images.get(hotspot_type))
 
         for label, position, scale in PROXIES:
             spawn(unreal.ProxyCollisionActor, label, position).set_actor_scale3d(scale)
 
+    if empty:
+        unreal.log(f"setup_test_scene: hotspots vacíos borrados: {', '.join(empty)}.")
     unreal.log(f"setup_test_scene: {len(HOTSPOTS)} hotspots y {len(PROXIES)} proxies en {world.get_name()}. "
                "Guarda el nivel con Ctrl+S.")
 

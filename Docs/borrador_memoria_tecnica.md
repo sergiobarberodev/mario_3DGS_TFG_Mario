@@ -189,7 +189,7 @@ Para validarlo he creado el nivel `Lvl_Pruebas`. Su suelo y su fachada visibles 
 
 `ATfgPlayerController` atiende las teclas. Con `E` lanza un rayo desde la cámara, de 10 m por defecto. La esfera de un hotspot no bloquea ningún canal, así que el rayo busca por tipo de objeto y se detiene en la primera superficie que tape la vista. Si atraviesa varias esferas, elige el hotspot más centrado en la mira.
 
-`ATfgHUD` dibuja sobre `UCanvas` las métricas, la ayuda de teclas, un marcador por hotspot y el panel del que esté abierto. Las métricas se actualizan cuatro veces por segundo para que se puedan leer. Todas las medidas se escalan con el alto de la pantalla.
+`ATfgHUD` dibuja sobre `UCanvas` las métricas, la ayuda de teclas, un marcador por hotspot y el panel del que esté abierto. El borde del panel lleva el color de la categoría y, si el hotspot tiene una imagen, aparece junto al texto con sus proporciones originales. Un aviso de 2,5 segundos confirma lo que hacen `Tab` y `F9`. Las métricas se actualizan cuatro veces por segundo para que se puedan leer. Todas las medidas se escalan con el alto de la pantalla.
 
 Lo he probado en `Lvl_FirstPerson` simulando las pulsaciones: `E` abre el hotspot al que se apunta y lo cierra al repetirla, `Tab` muestra y oculta las dos cajas, `F9` añade una fila al CSV y el movimiento de la plantilla sigue funcionando.
 
