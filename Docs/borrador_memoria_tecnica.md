@@ -12,8 +12,9 @@ He separado el trabajo entre C++ y Blueprints con un criterio concreto. En C++ e
 |---|---|---|
 | Datos y audio de los hotspots | C++ (`AHotspotActor`) | Todos los hotspots comparten la misma estructura |
 | HUD y ventana de información | C++ (`ATfgHUD`) | Funciona en cualquier nivel sin crear widgets |
-| Teclas `E`, `Tab` y `F9` | C++ (`ATfgPlayerController`) | `BP_FirstPersonPlayerController` hereda de esta clase y conserva el movimiento |
+| Teclas y saltos a hotspots | C++ (`ATfgPlayerController`) | `BP_FirstPersonPlayerController` hereda de esta clase y conserva el movimiento |
 | FPS, VRAM y número de gaussianas | C++ (`UTfgMetricsLibrary`) | Blueprint no tiene acceso a DXGI ni a los datos del plugin |
+| Cámara libre | C++ (`ATfgFreeCamera`) | Permite enseñar el splat desde ángulos imposibles a pie |
 | Colisión de los splats | C++ (`AProxyCollisionActor`) | La configuración correcta viene puesta y no depende de cada nivel |
 
 `AHotspotActor::OnInteract` queda como punto de ampliación. Está declarado como `BlueprintImplementableEvent` y `BlueprintCallable`, así que un Blueprint hijo puede definir una ventana distinta sin tocar el C++.
@@ -189,9 +190,11 @@ Para validarlo he creado el nivel `Lvl_Pruebas`. Su suelo y su fachada visibles 
 
 `ATfgPlayerController` atiende las teclas. Con `E` lanza un rayo desde la cámara, de 10 m por defecto. La esfera de un hotspot no bloquea ningún canal, así que el rayo busca por tipo de objeto y se detiene en la primera superficie que tape la vista. Si atraviesa varias esferas, elige el hotspot más centrado en la mira.
 
-`ATfgHUD` dibuja sobre `UCanvas` las métricas, la ayuda de teclas, un marcador por hotspot y el panel del que esté abierto. El borde del panel lleva el color de la categoría y, si el hotspot tiene una imagen, aparece junto al texto con sus proporciones originales. Un aviso de 2,5 segundos confirma lo que hacen `Tab` y `F9`. Las métricas se actualizan cuatro veces por segundo para que se puedan leer. Todas las medidas se escalan con el alto de la pantalla.
+Con `V` cambia el personaje por `ATfgFreeCamera`, una cámara sin gravedad ni colisiones. El personaje queda oculto en su sitio y se recupera al volver. Con `1`, `2` y `3` lleva al jugador, o a la cámara libre, a 3 m del hotspot de cada categoría. A pie, antes de moverlo, comprueba que la cápsula del personaje cabe en el destino y que hay suelo. Prueba ocho posiciones alrededor del hotspot y prefiere la primera desde la que se ve. `H` oculta el HUD para hacer capturas limpias.
 
-Lo he probado en `Lvl_FirstPerson` simulando las pulsaciones: `E` abre el hotspot al que se apunta y lo cierra al repetirla, `Tab` muestra y oculta las dos cajas, `F9` añade una fila al CSV y el movimiento de la plantilla sigue funcionando.
+`ATfgHUD` dibuja sobre `UCanvas` las métricas, la ayuda de teclas, un marcador por hotspot y el panel del que esté abierto. El borde del panel lleva el color de la categoría y, si el hotspot tiene una imagen, aparece junto al texto con sus proporciones originales. Un aviso de 2 segundos confirma los cambios de cámara, los saltos, `Tab` y `F9`. Las métricas se actualizan cuatro veces por segundo para que se puedan leer. Todas las medidas se escalan con el alto de la pantalla.
+
+Lo he probado en `Lvl_FirstPerson` simulando las pulsaciones: `E` abre el hotspot al que se apunta y lo cierra al repetirla, `Tab` muestra y oculta las dos cajas, `F9` añade una fila al CSV, `1`, `2` y `3` llevan a cada hotspot, `V` cambia de cámara y `H` oculta el HUD. El movimiento de la plantilla sigue funcionando al volver a primera persona.
 
 ## 5. Resultados finales
 

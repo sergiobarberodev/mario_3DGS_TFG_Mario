@@ -1,6 +1,6 @@
-# Guía de uso en Play: `E`, `Tab` y `F9`
+# Guía de uso en Play
 
-El HUD y las tres teclas están hechos en C++ (`ATfgHUD` y `ATfgPlayerController`). No hay que crear widgets ni conectar nodos.
+El HUD y las teclas están hechos en C++ (`ATfgHUD` y `ATfgPlayerController`). No hay que crear widgets ni conectar nodos.
 
 Sustituye a los apartados 1, 2 y 3 de `checklist_ui_ue5.md`. No montes además esos nodos: cada tecla actuaría dos veces.
 
@@ -22,10 +22,17 @@ Para que el panel muestre una foto, impórtala en Unreal y asígnala en **Image*
 | Tecla | Qué hace |
 |---|---|
 | `E` | Abre el hotspot al que apuntas, hasta 10 m. Otra vez `E`, o `E` sin apuntar a ninguno, lo cierra |
+| `1`, `2`, `3` | Te lleva frente al hotspot de Historia, Arquitectura o Detalle técnico, mirando hacia él |
+| `V` | Alterna entre primera persona y cámara libre |
+| `H` | Oculta o muestra todo el HUD, para hacer capturas limpias |
 | `Tab` | Muestra u oculta las cajas de colisión y avisa de cómo han quedado |
 | `F9` | Añade una fila a `Saved/Benchmarks/benchmark.csv` y lo confirma. Si el CSV está abierto en Excel, avisa en rojo |
 
-El alcance de `E` es **Interaction Distance**, en `BP_FirstPersonPlayerController`.
+En cámara libre: `WASD` vuela hacia donde miras, `Espacio` sube, `Q` baja y `Mayús` triplica la velocidad. Atraviesa paredes y suelo. Al volver a primera persona sigues donde dejaste al personaje.
+
+Con `1`, `2` y `3` te colocas a 3 m del hotspot, mirando en el sentido de su flecha roja (eje X). Gíralo en el editor para elegir el punto de vista. Si ese lado no sirve, se prueba otro. A pie hace falta suelo con colisión; en cámara libre no. Si hay varios hotspots de la misma categoría, va solo a uno de ellos.
+
+El alcance de `E` (**Interaction Distance**) y la distancia de `1`-`3` (**View Distance**) están en `BP_FirstPersonPlayerController`.
 
 El borde del panel indica la categoría: ámbar para Historia, azul para Arquitectura y verde para Detalle técnico.
 
@@ -36,7 +43,7 @@ Columnas: `fecha_hora, mapa, fps_medios, frame_ms, vram_usada_mb, n_gaussianas`
 Para que los datos sirvan en la memoria:
 
 - Mide en **Play > Standalone Game**. En el visor, la VRAM y los FPS incluyen el editor.
-- Mide con las cajas ocultas (`Tab`), porque también cuestan tiempo de GPU. El HUD se oculta con el comando de consola `ShowHUD`.
+- Mide con las cajas ocultas (`Tab`), porque también cuestan tiempo de GPU. Oculta también el HUD con `H`; `F9` sigue guardando, aunque no verás el aviso.
 - `fps_medios` es la media de unos 10 fotogramas. Quédate quieto y pulsa `F9` de 3 a 5 veces en cada punto, con 2 segundos entre pulsaciones.
 - Unreal ya usa `F9` para hacer una captura de pantalla, así que cada fila tendrá su imagen en `Saved/Screenshots/`.
 - `Saved/` no se sube a Git. Copia el CSV a `Docs/` cuando tengas los datos buenos.

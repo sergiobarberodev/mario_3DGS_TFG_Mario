@@ -15,7 +15,7 @@ class TFG_3DGS_MARIOBG_API ATfgHUD : public AHUD
 public:
 	virtual void DrawHUD() override;
 
-	/** Muestra un aviso durante 2,5 segundos: en verde, o en rojo si es un error. */
+	/** Muestra un aviso durante 2 segundos: en verde, o en rojo si es un error. */
 	void ShowMessage(const FString& Text, bool bIsError = false);
 
 private:

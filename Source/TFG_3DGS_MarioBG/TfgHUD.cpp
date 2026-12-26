@@ -21,7 +21,7 @@ void ATfgHUD::ShowMessage(const FString& Text, bool bIsError)
 {
 	Message = Text;
 	MessageColor = bIsError ? FLinearColor(1.f, 0.3f, 0.25f) : FLinearColor(0.4f, 1.f, 0.4f);
-	MessageEndTime = GetWorld()->GetRealTimeSeconds() + 2.5;
+	MessageEndTime = GetWorld()->GetRealTimeSeconds() + 2.0;
 }
 
 void ATfgHUD::DrawHUD()
@@ -33,11 +33,15 @@ void ATfgHUD::DrawHUD()
 	DrawMetrics();
 	if (const ATfgPlayerController* Controller = Cast<ATfgPlayerController>(PlayerOwner))
 	{
+		if (Controller->IsFreeCamera())
+		{
+			DrawCenteredLabel(TEXT("Cámara libre: [WASD] Volar | [Espacio] Subir | [Q] Bajar | [Mayús] Rápido"), FLinearColor(0.4f, 1.f, 0.4f), 1008.f, 22.f);
+		}
 		DrawHotspotMarkers(*Controller);
 		DrawOpenHotspot(*Controller);
 	}
 
-	DrawCenteredLabel(TEXT("[E] Interactuar | [Tab] Mostrar/ocultar colisiones | [F9] Guardar CSV"), FLinearColor::White, 1035.f, 24.f);
+	DrawCenteredLabel(TEXT("[E] Interactuar | [1-3] Ir a punto | [V] Modo cámara | [Tab] Mostrar/ocultar colisiones | [F9] Guardar CSV | [H] Ocultar HUD"), FLinearColor::White, 1035.f, 24.f);
 	if (GetWorld()->GetRealTimeSeconds() < MessageEndTime)
 	{
 		DrawMessage();
