@@ -209,11 +209,25 @@ Lo comprobé con un splat sintético de 7 381 gaussianas, a 1280 × 720:
 |---|---|---|
 | 5 000 000 (por defecto) | 2 052 MB | Referencia |
 | 1 000 000 | 1 797 MB | Igual que la referencia |
-| 100 000 | 1 798 MB | Falta una franja de gaussianas en un borde |
+| 100 000 | 1 798 MB | Faltaba una franja de gaussianas en un borde |
 
 Con 1 000 000 libero 255 MB y la imagen no cambia. Son menos que los 324 MiB calculados, algo esperable porque Unreal reutiliza la memoria temporal entre pases. Con 100 000 no libero más memoria.
 
-La franja que falta con 100 000 no demuestra que la causa sea ese límite, porque sigue muy por encima de las 7 381 gaussianas de la escena. Al repetir la prueba con el valor por defecto comprobé que StarLightGS deja de dibujar de forma intermitente algunas gaussianas cerca de un borde, tanto en el editor como en el `.exe`. Son huecos muy finos. Lo dejo anotado como una limitación del plugin que tengo que revisar con la escena final.
+La franja que faltaba con 100 000 no se debía a ese límite. También faltaban gaussianas con el valor por defecto, tanto en el editor como en el `.exe`, en líneas muy finas que cambiaban de sitio en cada ejecución. Para estudiarlo generé una pared plana de 121 × 61 gaussianas y escribí un script que mira en la captura el brillo de cada una. Encontré dos errores en los shaders del plugin.
+
+**Hilos sobrantes en `GSplatCulling.usf`.** Este shader apunta en una lista las gaussianas visibles y trabaja en grupos de 128 hilos. Para 7 381 gaussianas lanza 58 grupos, es decir, 7 424 hilos, y los 43 que sobran también se marcaban como visibles. La lista solo tiene 7 381 huecos, así que cada hilo sobrante que se adelantaba dejaba fuera a una gaussiana real. Esos accesos fuera de la lista devolvían un 0, así que además la primera gaussiana se dibujaba repetida. El orden de los hilos lo decide la GPU y la lista se calcula una sola vez, al cargar el splat; por eso los huecos no se movían durante una ejecución, pero cambiaban en la siguiente. Lo corregí exigiendo que el índice sea menor que el número de gaussianas.
+
+El alcance era pequeño: en un splat de hasta 8 millones se perdían como mucho 127 gaussianas, y ninguna si el total es múltiplo de 128. Lo confirmé con otra pared de 7 424 gaussianas, que no tenía estos huecos.
+
+**Elipses a 45° en `GSCompute.usf`.** Cada gaussiana se proyecta como una elipse y el shader calcula la dirección de su eje mayor sumando dos vectores. Si la elipse está inclinada exactamente 45° en uno de los dos sentidos, esos vectores se anulan y la gaussiana desaparece. Lo mismo ocurre si se proyecta como un círculo perfecto. En la pared faltaba por eso una diagonal de 61 gaussianas, siempre la misma. En una captura real es muy raro que se dé esa igualdad exacta. Lo corregí usando solo el vector que no puede anularse.
+
+| Pared de 7 381 gaussianas | Líneas verticales | Diagonal |
+|---|---|---|
+| Plugin original | Faltan 32 o 43 | Faltan 61 |
+| Solo con la primera corrección | 0 | Faltan 61 |
+| Con las dos correcciones | 0 | 0 |
+
+Repetí la prueba final en 16 ejecuciones, con `r.Gaussians.MaxSplats` en 100 000, 1 000 000 y 5 000 000 y con la resolución interna al 50, 71 y 100 %, y no faltó ninguna gaussiana. Una nube de 3 000 gaussianas alargadas y giradas al azar se ve igual antes y después. El rendimiento tampoco cambia: medí por parejas, con el shader original y el corregido, y obtuve 110 y 109 FPS, y después 94 y 94, con un millón de gaussianas; con la pared fueron 231 en los dos casos. Hice estas pruebas con la versión de editor (`-game`) y me falta repetirlas en el `.exe`.
 
 ### 4.3 Perfiles de calidad
 
@@ -235,7 +249,7 @@ Empaquetar la aplicación sacó a la luz tres problemas que no aparecían en el 
 
 **Mapas que faltaban.** Unreal solo incluía el mapa por defecto. Activé `bCookAll` y `bCookMapsOnly` en `DefaultGame.ini` para que incluya todos los mapas del proyecto, con los splats que usan.
 
-**Cierre al cargar un splat.** Una versión empaquetada prepara los componentes de la escena en varios hilos a la vez, mientras el hilo principal espera. `UGSplatAsset::GetOrCreateResource`, de StarLightGS, solo admitía el hilo principal y cerraba la aplicación. La modifiqué para que acepte también esos hilos y la protegí con un cerrojo, por si dos componentes piden el mismo splat a la vez. Además, corregí la creación de los recursos de la GPU, que en esos hilos usaba una lista de órdenes reservada al hilo de renderizado. Son los únicos cambios que hice en el código del plugin.
+**Cierre al cargar un splat.** Una versión empaquetada prepara los componentes de la escena en varios hilos a la vez, mientras el hilo principal espera. `UGSplatAsset::GetOrCreateResource`, de StarLightGS, solo admitía el hilo principal y cerraba la aplicación. La modifiqué para que acepte también esos hilos y la protegí con un cerrojo, por si dos componentes piden el mismo splat a la vez. Además, corregí la creación de los recursos de la GPU, que en esos hilos usaba una lista de órdenes reservada al hilo de renderizado. Junto con las dos correcciones de shaders del apartado 4.2, son los únicos cambios que hice en el código del plugin.
 
 Con las tres correcciones empaqueté una copia del proyecto con un splat sintético de 7 381 gaussianas. Abrí varias veces las versiones Development y Shipping: el splat carga, el HUD cuenta todas las gaussianas y las teclas, el menú, el tour, los perfiles y el CSV funcionan. La primera vez que abro el `.exe`, Unreal compila los shaders para la tarjeta gráfica, y por eso tarda más en cerrarse.
 
@@ -267,6 +281,6 @@ Con las tres correcciones empaqueté una copia del proyecto con un splat sintét
 
 **Contenido e imágenes**
 
-- Revisión de los huecos intermitentes entre gaussianas: `[PENDIENTE CAPTURA PITIEGUA]`
+- Comprobación en el `.exe` final de que ya no faltan gaussianas (corregido en el apartado 4.2): `[PENDIENTE CAPTURA PITIEGUA]`
 - Fotografías reales en los paneles de los hotspots: `[PENDIENTE CAPTURA PITIEGUA]`
 - Capturas de la aplicación con el splat de Pitiegua: `[PENDIENTE CAPTURA PITIEGUA]`

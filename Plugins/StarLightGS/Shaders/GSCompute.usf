@@ -250,7 +250,10 @@ void GSPrepass(uint3 DispatchThreadId : SV_DispatchThreadID, uint3 GroupId : SV_
 
 		    if (Lambda2 > 0.0f)
 		    {
-				float2 DiagonalVector = normalize(float2((Covariance - Y + Lambda1), (-X + Covariance + Lambda1)));
+				// TFG: the original sum of both eigenvector forms cancels out when X == Y and Covariance <= 0, and normalize(0)
+				// discards the splat. Use only the form that can't vanish (any axis is valid if the splat projects to a circle).
+				float2 MajorDirection = X >= Y ? float2(0.5f * (X - Y + Delta), Covariance) : float2(Covariance, 0.5f * (Y - X + Delta));
+				float2 DiagonalVector = Delta > 0.0f ? normalize(MajorDirection) : float2(1.0f, 0.0f);
 				float2 MajorAxis = min(3 * sqrt(Lambda1), 1024.0f) * DiagonalVector;
 				float2 MinorAxis = min(3 * sqrt(Lambda2), 1024.0f) * float2(DiagonalVector.y, -DiagonalVector.x);
 				

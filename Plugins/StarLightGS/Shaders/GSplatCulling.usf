@@ -139,7 +139,9 @@ void GSplatCullingCS(uint3 GroupId : SV_GroupID, uint GroupIndex : SV_GroupIndex
 	uint SplatIndex = GetUnWrappedDispatchThreadId(GroupId, GroupIndex, THREADGROUP_SIZE_1D);
 
 	// If there are no clipping volumes, all splats are visible
-	bool bVisible = NumClippingVolumes == 0;
+	// TFG: the last group also has threads past the end of the splat. If they are marked visible they take slots
+	// in the index buffer, whose size is exactly SplatCount, and push real splats out of it.
+	bool bVisible = SplatIndex < GSResources.SplatCount && NumClippingVolumes == 0;
 
 	if (SplatIndex < GSResources.SplatCount && NumClippingVolumes > 0)
 	{
