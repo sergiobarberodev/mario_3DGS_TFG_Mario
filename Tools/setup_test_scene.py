@@ -2,7 +2,7 @@
 
 Uso: en Unreal, con el nivel abierto, Tools > Execute Python Script... y elige este archivo.
 Después guarda el nivel con Ctrl+S. Si lo ejecutas otra vez, sustituye los actores que creó antes y
-conserva la imagen (Image) que hayas puesto en cada hotspot. También borra los hotspots vacíos, es decir,
+conserva la imagen (Image) y el sonido (Sound) que hayas puesto en cada hotspot. También borra los hotspots vacíos, es decir,
 sin título, descripción, imagen ni sonido. Se puede deshacer con Ctrl+Z.
 """
 
@@ -73,11 +73,11 @@ def main():
         return actor
 
     with unreal.ScopedEditorTransaction("Escena de prueba del TFG"):
-        images = {}
+        kept = {}  # Imagen y sonido de cada categoría
         empty = []
         for old in unreal.GameplayStatics.get_all_actors_of_class(world, unreal.HotspotActor):
             if old.actor_has_tag(TAG):
-                images[old.get_editor_property("hotspot_type")] = old.get_editor_property("image")
+                kept[old.get_editor_property("hotspot_type")] = [old.get_editor_property(name) for name in ("image", "sound")]
             elif is_empty(old):
                 empty.append(old.get_actor_label())
                 actors.destroy_actor(old)
@@ -89,7 +89,9 @@ def main():
             hotspot.set_editor_property("hotspot_type", hotspot_type)
             hotspot.set_editor_property("title", title)
             hotspot.set_editor_property("description", description)
-            hotspot.set_editor_property("image", images.get(hotspot_type))
+            image, sound = kept.get(hotspot_type, (None, None))
+            hotspot.set_editor_property("image", image)
+            hotspot.set_editor_property("sound", sound)
 
         for label, position, scale in PROXIES:
             spawn(unreal.ProxyCollisionActor, label, position).set_actor_scale3d(scale)

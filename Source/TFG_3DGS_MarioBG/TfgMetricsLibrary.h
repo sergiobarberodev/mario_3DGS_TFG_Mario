@@ -39,6 +39,21 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "TFG|Metrics", meta = (WorldContext = "WorldContextObject"))
 	static bool ExportBenchmarkSnapshotToCSV(const UObject* WorldContextObject, FString& FilePath);
 
+	/** Perfil gráfico activo: Bajo, Medio, Alto (nivel Epic de Unreal) o Personalizado si no coincide con ninguno. */
+	UFUNCTION(BlueprintPure, Category = "TFG|Metrics")
+	static FString GetQualityPreset();
+
+	/**
+	 * Pasa al siguiente perfil gráfico: Bajo, Medio, Alto y vuelta a empezar.
+	 * @return El perfil que queda activo.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "TFG|Metrics")
+	static FString NextQualityPreset();
+
+	/** Activa el perfil Alto. */
+	UFUNCTION(BlueprintCallable, Category = "TFG|Metrics")
+	static void SetHighQualityPreset();
+
 	/**
 	 * Alterna la visibilidad de los actores con el tag "ProxyCollision" sin tocar su colisión.
 	 * Si alguno está visible, los oculta todos; si no, los muestra todos.

@@ -56,6 +56,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Hotspot")
 	void StopAudio();
 
+	/** Duración de Sound en segundos. Es 0 si no hay sonido o si se repite sin fin. */
+	UFUNCTION(BlueprintPure, Category = "Hotspot")
+	float GetAudioDuration() const;
+
 	/** Color del marcador según HotspotType. */
 	UFUNCTION(BlueprintPure, Category = "Hotspot")
 	FLinearColor GetTypeColor() const;

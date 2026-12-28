@@ -14,7 +14,9 @@ FGaussianSplatResourceWrapper::FGaussianSplatResourceWrapper(FKey&&, TPimplPtr<F
 {
 	check(Resource);
 
-	if (IsInRenderingThread() || IsInParallelRenderingThread())
+	// TFG: IsInParallelRenderingThread() is also true on the worker threads that create scene proxies
+	// in cooked non-shipping builds (see GetOrCreateResource), and the immediate command list can't be used there.
+	if (IsInRenderingThread())
 	{
 		Resource->InitResource(FRHICommandListImmediate::Get());
 	}
@@ -104,7 +106,12 @@ void UGSplatAsset::RecalculateBounds()
 
 TSharedPtr<FGaussianSplatResourceWrapper> UGSplatAsset::GetOrCreateResource()
 {
-	check(IsInGameThread());
+	// TFG: cooked builds create scene proxies from worker threads while the game thread waits
+	// (FRegisterComponentContext::Process), so two components may ask for the same asset at once.
+	check(IsInGameThread() || IsInParallelGameThread());
+
+	static FCriticalSection CreateResourceLock;
+	FScopeLock Lock(&CreateResourceLock);
 
 	if (auto Wrapper = WeakWrapper.Pin())
 	{

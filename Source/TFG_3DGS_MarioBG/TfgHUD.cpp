@@ -30,18 +30,32 @@ void ATfgHUD::DrawHUD()
 
 	Unit = Canvas->ClipY / 1080.f;
 
-	DrawMetrics();
-	if (const ATfgPlayerController* Controller = Cast<ATfgPlayerController>(PlayerOwner))
+	ATfgPlayerController* const Controller = Cast<ATfgPlayerController>(PlayerOwner);
+	if (Controller && !Controller->GetMenuItems().IsEmpty())
 	{
-		if (Controller->IsFreeCamera())
+		DrawMenu(*Controller);
+		return;
+	}
+	LastMousePosition.Reset();
+
+	DrawMetrics();
+	if (Controller)
+	{
+		if (Controller->IsTouring())
 		{
-			DrawCenteredLabel(TEXT("Cámara libre: [WASD] Volar | [Espacio] Subir | [Q] Bajar | [Mayús] Rápido"), FLinearColor(0.4f, 1.f, 0.4f), 1008.f, 22.f);
+			DrawCenteredLabel(TEXT("Tour activo — [T] o moverse para salir"), FLinearColor(1.f, 0.7f, 0.3f), 1008.f, 22.f);
+		}
+		else if (Controller->IsFreeCamera())
+		{
+			DrawCenteredLabel(TEXT("Cámara libre: [WASD] Volar | [Espacio] Subir | [C] Bajar | [Mayús] Rápido"), FLinearColor(0.4f, 1.f, 0.4f), 1008.f, 22.f);
 		}
 		DrawHotspotMarkers(*Controller);
 		DrawOpenHotspot(*Controller);
 	}
 
-	DrawCenteredLabel(TEXT("[E] Interactuar | [1-3] Ir a punto | [V] Modo cámara | [Tab] Mostrar/ocultar colisiones | [F9] Guardar CSV | [H] Ocultar HUD"), FLinearColor::White, 1035.f, 24.f);
+	const FString Help = TEXT("[E] Interactuar | [1-3] Ir a punto | [T] Tour automático | [V] Modo cámara | [Tab] Mostrar/ocultar colisiones | [Q] Calidad | [F9] Guardar CSV | [H] Ocultar HUD | [Esc/P] Menú");
+	const float HelpHeight = 24.f * FMath::Min(1.f, (Canvas->ClipX / Unit - 40.f) / GetLabelWidth(Help, 24.f)); // En ventanas estrechas se encoge
+	DrawCenteredLabel(Help, FLinearColor::White, 1035.f, HelpHeight);
 	if (GetWorld()->GetRealTimeSeconds() < MessageEndTime)
 	{
 		DrawMessage();
@@ -159,6 +173,55 @@ void ATfgHUD::DrawMessage()
 	DrawRect(PanelColor, Left * Unit, 110.f * Unit, Width * Unit, 60.f * Unit);
 	DrawRect(MessageColor, Left * Unit, 166.f * Unit, Width * Unit, 4.f * Unit);
 	DrawCenteredLabel(Message, MessageColor, 120.f, 34.f);
+}
+
+void ATfgHUD::DrawMenu(ATfgPlayerController& Controller)
+{
+	constexpr float Width = 620.f;
+	constexpr float ItemHeight = 62.f;
+	constexpr float HeaderHeight = 110.f;
+	const TArray<FTfgMenuItem>& Items = Controller.GetMenuItems();
+	const float Height = HeaderHeight + ItemHeight * Items.Num() + 25.f;
+	const float Left = (Canvas->ClipX / Unit - Width) / 2.f;
+	const float Top = (1080.f - Height) / 2.f;
+
+	MenuItemBoxes.Reset();
+	for (int32 Index = 0; Index < Items.Num(); ++Index)
+	{
+		const FVector2D Corner(Left + 25.f, Top + HeaderHeight + ItemHeight * Index);
+		MenuItemBoxes.Emplace(Corner * Unit, (Corner + FVector2D(Width - 50.f, ItemHeight - 8.f)) * Unit);
+	}
+
+	FVector2D Mouse;
+	if (Controller.GetMousePosition(Mouse.X, Mouse.Y))
+	{
+		const int32 Hovered = FindMenuItemUnderMouse();
+		if (LastMousePosition.IsSet() && LastMousePosition.GetValue() != Mouse && Hovered != INDEX_NONE)
+		{
+			Controller.SelectMenuItem(Hovered);
+		}
+		LastMousePosition = Mouse;
+	}
+
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.5f), 0.f, 0.f, Canvas->ClipX, Canvas->ClipY);
+	DrawRect(PanelColor, Left * Unit, Top * Unit, Width * Unit, Height * Unit);
+	DrawCenteredLabel(TEXT("Pausa"), FLinearColor::White, Top + 28.f, 48.f);
+	for (int32 Index = 0; Index < Items.Num(); ++Index)
+	{
+		const bool bSelected = Index == Controller.GetSelectedMenuItem();
+		const FBox2D& Box = MenuItemBoxes[Index];
+		DrawRect(bSelected ? FLinearColor(1.f, 0.55f, 0.1f, 0.9f) : FLinearColor(1.f, 1.f, 1.f, 0.08f), Box.Min.X, Box.Min.Y, Box.GetSize().X, Box.GetSize().Y);
+		DrawCenteredLabel(Items[Index].Label, FLinearColor::White, Box.Min.Y / Unit + 11.f, 30.f);
+	}
+	DrawCenteredLabel(TEXT("[Flechas] o ratón: elegir | [Intro] o clic: aceptar | [Esc/P] Reanudar"), FLinearColor::White, 1035.f, 24.f);
+}
+
+int32 ATfgHUD::FindMenuItemUnderMouse() const
+{
+	FVector2D Mouse;
+	return PlayerOwner && PlayerOwner->GetMousePosition(Mouse.X, Mouse.Y)
+		? MenuItemBoxes.IndexOfByPredicate([&Mouse](const FBox2D& Box) { return Box.IsInside(Mouse); })
+		: INDEX_NONE;
 }
 
 void ATfgHUD::DrawLabel(const FString& Text, const FLinearColor& Color, float X, float Y, float Height)

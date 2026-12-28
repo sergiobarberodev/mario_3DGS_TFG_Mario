@@ -23,7 +23,7 @@ void ATfgFreeCamera::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 
 	APlayerController* const Player = GetController<APlayerController>();
-	if (!Player)
+	if (!Player || !bReadsInput)
 	{
 		return;
 	}
@@ -42,7 +42,7 @@ void ATfgFreeCamera::Tick(float DeltaTime)
 	const FRotationMatrix View(Player->GetControlRotation());
 	const FVector Direction = View.GetUnitAxis(EAxis::X) * Axis(EKeys::W, EKeys::S)
 		+ View.GetUnitAxis(EAxis::Y) * Axis(EKeys::D, EKeys::A)
-		+ FVector::UpVector * Axis(EKeys::SpaceBar, EKeys::Q);
+		+ FVector::UpVector * Axis(EKeys::SpaceBar, EKeys::C);
 	const float Boost = Player->IsInputKeyDown(EKeys::LeftShift) ? 3.f : 1.f;
 	AddActorWorldOffset(Direction.GetClampedToMaxSize(1.0) * Speed * Boost * DeltaTime);
 }

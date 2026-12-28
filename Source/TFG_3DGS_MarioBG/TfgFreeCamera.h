@@ -19,6 +19,9 @@ public:
 
 	void SetFieldOfView(float Degrees);
 
+	/** false mientras el tour automático mueve la cámara. */
+	bool bReadsInput = true;
+
 private:
 	/** Velocidad en cm/s. Con Mayús se triplica. */
 	static constexpr float Speed = 800.f;

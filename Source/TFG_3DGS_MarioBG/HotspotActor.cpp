@@ -1,6 +1,7 @@
 #include "HotspotActor.h"
 #include "Components/AudioComponent.h"
 #include "Components/SphereComponent.h"
+#include "Sound/SoundBase.h"
 
 AHotspotActor::AHotspotActor()
 {
@@ -37,6 +38,11 @@ void AHotspotActor::PlayAudio()
 void AHotspotActor::StopAudio()
 {
 	AudioComponent->Stop();
+}
+
+float AHotspotActor::GetAudioDuration() const
+{
+	return Sound && !Sound->IsLooping() ? Sound->GetDuration() : 0.f;
 }
 
 FLinearColor AHotspotActor::GetTypeColor() const

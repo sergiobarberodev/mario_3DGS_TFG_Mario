@@ -1,6 +1,7 @@
 #include "TfgMetricsLibrary.h"
 #include "Engine/Engine.h"
 #include "GameFramework/Actor.h"
+#include "GameFramework/GameUserSettings.h"
 #include "GaussianSplatComponent.h"
 #include "HAL/FileManager.h"
 #include "Kismet/GameplayStatics.h"
@@ -9,6 +10,7 @@
 #include "Misc/Paths.h"
 #include "ProxyCollisionActor.h"
 #include "RHIGlobals.h"
+#include "Scalability.h"
 #include "UObject/UObjectIterator.h"
 
 #if PLATFORM_WINDOWS
@@ -96,20 +98,75 @@ bool UTfgMetricsLibrary::ExportBenchmarkSnapshotToCSV(const UObject* WorldContex
 {
 	FilePath = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Benchmarks/benchmark.csv"));
 
+	const FString OldHeader = TEXT("fecha_hora,mapa,fps_medios,frame_ms,vram_usada_mb,n_gaussianas");
+	const FString Header = OldHeader + TEXT(",QualityPreset");
+
 	FString Text;
+	TArray<FString> Lines;
 	if (!IFileManager::Get().FileExists(*FilePath))
 	{
-		Text = TEXT("fecha_hora,mapa,fps_medios,frame_ms,vram_usada_mb,n_gaussianas\n");
+		Text = Header + TEXT("\n");
 	}
-	Text += FString::Printf(TEXT("%s,%s,%.2f,%.3f,%d,%d\n"),
+	else if (FFileHelper::LoadFileToStringArray(Lines, *FilePath) && Lines.Num() > 0 && Lines[0] == OldHeader)
+	{
+		// Un CSV anterior a esta columna: se añade, vacía, a las mediciones que ya tenía.
+		Lines[0] = Header;
+		for (int32 Index = 1; Index < Lines.Num(); ++Index)
+		{
+			Lines[Index] += Lines[Index].IsEmpty() ? TEXT("") : TEXT(",");
+		}
+		if (!FFileHelper::SaveStringToFile(FString::Join(Lines, TEXT("\n")) + TEXT("\n"), *FilePath, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+		{
+			return false;
+		}
+	}
+	Text += FString::Printf(TEXT("%s,%s,%.2f,%.3f,%d,%d,%s\n"),
 		*FDateTime::Now().ToString(TEXT("%Y-%m-%d %H:%M:%S")),
 		*UGameplayStatics::GetCurrentLevelName(WorldContextObject),
 		GetCurrentFPS(),
 		GetFrameTimeMs(),
 		GetUsedVRAM(),
-		GetGaussianCount(WorldContextObject));
+		GetGaussianCount(WorldContextObject),
+		*GetQualityPreset());
 
 	return FFileHelper::SaveStringToFile(Text, *FilePath, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM, &IFileManager::Get(), FILEWRITE_Append);
+}
+
+/** Aplica un nivel general de escalabilidad de Unreal: 0 = Low, 1 = Medium, 3 = Epic. */
+static void ApplyScalabilityLevel(int32 Level)
+{
+	if (UGameUserSettings* const Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr)
+	{
+		Settings->SetOverallScalabilityLevel(Level);
+		Settings->ApplyNonResolutionSettings();
+	}
+}
+
+FString UTfgMetricsLibrary::GetQualityPreset()
+{
+	switch (Scalability::GetQualityLevels().GetSingleQualityLevel())
+	{
+	case 0:
+		return TEXT("Bajo");
+	case 1:
+		return TEXT("Medio");
+	case 3:
+		return TEXT("Alto");
+	default:
+		return TEXT("Personalizado");
+	}
+}
+
+FString UTfgMetricsLibrary::NextQualityPreset()
+{
+	const int32 Current = Scalability::GetQualityLevels().GetSingleQualityLevel();
+	ApplyScalabilityLevel(Current == 0 ? 1 : Current == 1 ? 3 : 0);
+	return GetQualityPreset();
+}
+
+void UTfgMetricsLibrary::SetHighQualityPreset()
+{
+	ApplyScalabilityLevel(3);
 }
 
 bool UTfgMetricsLibrary::ToggleProxyCollisionVisibility(const UObject* WorldContextObject)
