@@ -166,7 +166,7 @@ Atiende las teclas y coordina las demás clases.
 
 ### 3.5 `ATfgHUD`
 
-Dibuja sobre `UCanvas` las métricas, la ayuda de teclas, un marcador por hotspot, el panel del que esté abierto y el menú de pausa. El borde del panel lleva el color de la categoría y, si el hotspot tiene una imagen, aparece junto al texto con sus proporciones originales.
+Dibuja sobre `UCanvas` las métricas, la ayuda de teclas, un marcador por hotspot, el panel del que esté abierto y el menú de pausa. Una barra lateral en el panel lleva el color de la categoría y, si el hotspot tiene una imagen, aparece junto al texto con sus proporciones originales.
 
 Añadí avisos de 2 segundos que confirman cada acción, en verde si ha ido bien y en rojo si ha fallado. Actualizo las métricas cuatro veces por segundo para que sean legibles y escalo todas las medidas con el alto de la pantalla.
 

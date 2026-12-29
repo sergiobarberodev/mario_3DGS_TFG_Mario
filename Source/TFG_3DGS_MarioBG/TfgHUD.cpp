@@ -7,17 +7,20 @@
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Fonts/FontMeasure.h"
 #include "Fonts/SlateFontInfo.h"
+#include "Framework/Application/SlateApplication.h"
 #include "HotspotActor.h"
 #include "Misc/App.h"
+#include "Rendering/SlateRenderer.h"
 #include "Styling/CoreStyle.h"
 #include "TfgMetricsLibrary.h"
 #include "TfgPlayerController.h"
 
-static const FLinearColor PanelColor(0.f, 0.f, 0.f, 0.7f);
-static const FLinearColor MenuAccent(0.72f, 0.36f, 0.09f); // Piedra dorada
-static const FLinearColor MenuText(0.75f, 0.77f, 0.8f);
-static const FLinearColor MenuDimText(0.32f, 0.35f, 0.4f);
+static const FLinearColor PanelColor(0.004f, 0.006f, 0.01f, 0.86f);
+static const FLinearColor AccentColor(0.72f, 0.36f, 0.09f); // Piedra dorada
+static const FLinearColor TextColor(0.75f, 0.77f, 0.8f);
+static const FLinearColor DimTextColor(0.32f, 0.35f, 0.4f);
 
 static FString GetDisplayTitle(const AHotspotActor& Hotspot)
 {
@@ -45,25 +48,28 @@ void ATfgHUD::DrawHUD()
 	}
 	LastMousePosition.Reset();
 	MenuOpacity = 0.f;
+	DrawOpacity = 1.f;
 
 	DrawMetrics();
 	if (Controller)
 	{
+		DrawHotspotMarkers(*Controller);
+		DrawOpenHotspot(*Controller);
 		if (Controller->IsTouring())
 		{
-			DrawCenteredLabel(TEXT("Tour activo — [T] o moverse para salir"), FLinearColor(1.f, 0.7f, 0.3f), 1008.f, 22.f);
+			DrawKeyHints(TEXT("TOUR AUTOMÁTICO"), { { TEXT("T"), TEXT("Salir, o muévete") } }, 1004.f);
 		}
 		else if (Controller->IsFreeCamera())
 		{
-			DrawCenteredLabel(TEXT("Cámara libre: [WASD] Volar | [Espacio] Subir | [C] Bajar | [Mayús] Rápido"), FLinearColor(0.4f, 1.f, 0.4f), 1008.f, 22.f);
+			DrawKeyHints(TEXT("CÁMARA LIBRE"), {
+				{ TEXT("WASD"), TEXT("Volar") }, { TEXT("Espacio"), TEXT("Subir") }, { TEXT("C"), TEXT("Bajar") }, { TEXT("Mayús"), TEXT("Rápido") } }, 1004.f);
 		}
-		DrawHotspotMarkers(*Controller);
-		DrawOpenHotspot(*Controller);
 	}
 
-	const FString Help = TEXT("[E] Interactuar | [1-3] Ir a punto | [T] Tour automático | [V] Modo cámara | [Tab] Mostrar/ocultar colisiones | [Q] Calidad | [F9] Guardar CSV | [H] Ocultar HUD | [Esc/P] Menú");
-	const float HelpHeight = 24.f * FMath::Min(1.f, (Canvas->ClipX / Unit - 40.f) / GetLabelWidth(Help, 24.f)); // En ventanas estrechas se encoge
-	DrawCenteredLabel(Help, FLinearColor::White, 1035.f, HelpHeight);
+	DrawKeyHints(FString(), {
+		{ TEXT("E"), TEXT("Interactuar") }, { TEXT("1-3"), TEXT("Ir a punto") }, { TEXT("T"), TEXT("Tour") }, { TEXT("V"), TEXT("Cámara") },
+		{ TEXT("Tab"), TEXT("Colisiones") }, { TEXT("Q"), TEXT("Calidad") }, { TEXT("F9"), TEXT("Guardar CSV") }, { TEXT("H"), TEXT("Ocultar HUD") },
+		{ TEXT("Esc / P"), TEXT("Menú") } }, 1052.f);
 	if (GetWorld()->GetRealTimeSeconds() < MessageEndTime)
 	{
 		DrawMessage();
@@ -77,28 +83,44 @@ void ATfgHUD::DrawMetrics()
 	if (Now >= NextMetricsUpdate)
 	{
 		NextMetricsUpdate = Now + 0.25;
-		MetricLines = {
-			FString::Printf(TEXT("FPS: %.1f"), UTfgMetricsLibrary::GetCurrentFPS()),
-			FString::Printf(TEXT("Frame: %.2f ms"), UTfgMetricsLibrary::GetFrameTimeMs()),
-			FString::Printf(TEXT("VRAM: %d MB"), UTfgMetricsLibrary::GetUsedVRAM()),
-			FString::Printf(TEXT("Gaussianas: %s"), *FText::AsNumber(UTfgMetricsLibrary::GetGaussianCount(this)).ToString())
+		Metrics = {
+			{ TEXT("FPS"), FString::Printf(TEXT("%.1f"), UTfgMetricsLibrary::GetCurrentFPS()) },
+			{ TEXT("Frame"), FString::Printf(TEXT("%.2f ms"), UTfgMetricsLibrary::GetFrameTimeMs()) },
+			{ TEXT("VRAM"), FString::Printf(TEXT("%d MB"), UTfgMetricsLibrary::GetUsedVRAM()) },
+			{ TEXT("Gaussianas"), FText::AsNumber(UTfgMetricsLibrary::GetGaussianCount(this)).ToString() }
 		};
 	}
 
-	DrawRect(PanelColor, 20.f * Unit, 20.f * Unit, 330.f * Unit, (20.f + 34.f * MetricLines.Num()) * Unit);
-	for (int32 Index = 0; Index < MetricLines.Num(); ++Index)
+	constexpr float Left = 32.f;
+	constexpr float Top = 32.f;
+	constexpr float Width = 270.f;
+	constexpr float Padding = 20.f;
+	constexpr float FirstHeight = 78.f;
+	constexpr float RowHeight = 32.f;
+	DrawPanel(PanelColor, Left, Top, Width, FirstHeight + RowHeight * (Metrics.Num() - 1) + 14.f);
+	DrawPanel(AccentColor, Left, Top, Width, 3.f);
+
+	const FString& Fps = Metrics[0].Value;
+	DrawStyledText(Fps, FLinearColor::White, Left + Padding, Top + 42.f, 52.f, TEXT("BoldCondensed"));
+	DrawStyledText(Metrics[0].Key, AccentColor, Left + Padding + GetTextWidth(Fps, 52.f, TEXT("BoldCondensed")) + 10.f, Top + 52.f, 18.f, TEXT("Bold"), 100);
+	for (int32 Index = 1; Index < Metrics.Num(); ++Index)
 	{
-		DrawLabel(MetricLines[Index], FLinearColor::White, 35.f, 30.f + 34.f * Index, 28.f);
+		const float Y = Top + FirstHeight + RowHeight * (Index - 0.5f);
+		const FString& Value = Metrics[Index].Value;
+		DrawStyledText(Metrics[Index].Key, TextColor, Left + Padding, Y, 20.f, TEXT("Regular"));
+		DrawStyledText(Value, FLinearColor::White, Left + Width - Padding - GetTextWidth(Value, 20.f, TEXT("Medium")), Y, 20.f, TEXT("Medium"));
 	}
 }
 
 void ATfgHUD::DrawHotspotMarkers(const ATfgPlayerController& Controller)
 {
+	constexpr float PlateHeight = 40.f;
+	constexpr float TextSize = 21.f;
 	const AHotspotActor* const Target = Controller.FindHotspotInView();
+	const float ScreenWidth = Canvas->ClipX / Unit;
 
 	// Punto de mira
-	const float Dot = 6.f * Unit;
-	DrawRect(Target ? Target->GetTypeColor() : FLinearColor::White, (Canvas->ClipX - Dot) / 2.f, (Canvas->ClipY - Dot) / 2.f, Dot, Dot);
+	DrawPanel(Target ? Target->GetTypeColor() : FLinearColor::White, ScreenWidth / 2.f - 3.f, 537.f, 6.f, 6.f);
 
 	for (TActorIterator<AHotspotActor> It(GetWorld()); It; ++It)
 	{
@@ -107,11 +129,28 @@ void ATfgHUD::DrawHotspotMarkers(const ATfgPlayerController& Controller)
 		{
 			continue; // Oculto o detrás de la cámara
 		}
+		const float X = Screen.X / Unit;
+		const float Y = Screen.Y / Unit;
+		if (X < 0.f || X > ScreenWidth)
+		{
+			continue;
+		}
 
 		const bool bIsTarget = *It == Target;
-		const float Size = (bIsTarget ? 22.f : 14.f) * Unit;
-		DrawRect(It->GetTypeColor(), Screen.X - Size / 2.f, Screen.Y - Size / 2.f, Size, Size);
-		DrawLabel((bIsTarget ? TEXT("[E] ") : TEXT("")) + GetDisplayTitle(**It), FLinearColor::White, Screen.X / Unit + 20.f, Screen.Y / Unit - 13.f, 26.f);
+		const FString Title = GetDisplayTitle(**It);
+		const FName Typeface = bIsTarget ? TEXT("Bold") : TEXT("Medium");
+		const float KeySpace = bIsTarget ? GetKeyWidth(TEXT("E"), 18.f) + 10.f : 0.f;
+		const float Width = 6.f + 14.f + KeySpace + GetTextWidth(Title, TextSize, Typeface) + 16.f;
+		// El rótulo empieza en el hotspot y, si no cabe, se mete hacia dentro.
+		const float Left = FMath::Max(0.f, FMath::Min(X - 3.f, ScreenWidth - Width));
+
+		DrawPanel(bIsTarget ? PanelColor : PanelColor.CopyWithNewOpacity(0.65f), Left, Y - PlateHeight / 2.f, Width, PlateHeight);
+		DrawPanel(It->GetTypeColor(), Left, Y - PlateHeight / 2.f, 6.f, PlateHeight);
+		if (bIsTarget)
+		{
+			DrawKey(TEXT("E"), Left + 20.f, Y, 18.f);
+		}
+		DrawStyledText(Title, bIsTarget ? FLinearColor::White : TextColor, Left + 20.f + KeySpace, Y, TextSize, Typeface);
 	}
 }
 
@@ -124,11 +163,11 @@ void ATfgHUD::DrawOpenHotspot(const ATfgPlayerController& Controller)
 	}
 
 	constexpr float Width = 1000.f;
-	constexpr float Padding = 25.f;
-	constexpr float LineHeight = 34.f;
-	constexpr float DescriptionTop = 85.f;
-	constexpr float BarWidth = 12.f;
-	constexpr float BorderWidth = 3.f;
+	constexpr float Padding = 32.f;
+	constexpr float BarWidth = 6.f;
+	constexpr float DescriptionTop = 92.f;
+	constexpr float DescriptionSize = 24.f;
+	constexpr float LineHeight = 36.f;
 
 	// La imagen va a la derecha, sin deformarse, en un hueco de 300 x 220.
 	FVector2f ImageSize = FVector2f::ZeroVector;
@@ -139,23 +178,14 @@ void ATfgHUD::DrawOpenHotspot(const ATfgPlayerController& Controller)
 		Image->SetForceMipLevelsToBeResident(1.f); // El streaming de texturas no tiene en cuenta el HUD
 	}
 	const float TextWidth = Width - BarWidth - 2.f * Padding - (Hotspot->Image ? ImageSize.X + Padding : 0.f);
-
-	FTextSizingParameters Sizing(0.f, 0.f, TextWidth * Unit, 0.f, GEngine->GetMediumFont());
-	Sizing.Scaling = FVector2D(GetFontScale(28.f));
-	TArray<FWrappedStringElement> Lines;
-	Canvas->WrapString(Sizing, 0.f, Hotspot->Description.ToString(), Lines);
+	const TArray<FString> Lines = WrapText(Hotspot->Description.ToString(), TextWidth, DescriptionSize, TEXT("Regular"));
 
 	const FLinearColor Color = Hotspot->GetTypeColor();
 	const float Height = 2.f * Padding + FMath::Max(DescriptionTop + LineHeight * Lines.Num(), ImageSize.Y);
 	const float Left = (Canvas->ClipX / Unit - Width) / 2.f;
-	const float Top = 1000.f - Height;
-
-	// Fondo, borde y barra lateral con el color de la categoría
-	DrawRect(PanelColor, Left * Unit, Top * Unit, Width * Unit, Height * Unit);
-	DrawRect(Color, Left * Unit, Top * Unit, BarWidth * Unit, Height * Unit);
-	DrawRect(Color, Left * Unit, Top * Unit, Width * Unit, BorderWidth * Unit);
-	DrawRect(Color, Left * Unit, (Top + Height - BorderWidth) * Unit, Width * Unit, BorderWidth * Unit);
-	DrawRect(Color, (Left + Width - BorderWidth) * Unit, Top * Unit, BorderWidth * Unit, Height * Unit);
+	const float Top = 964.f - Height;
+	DrawPanel(PanelColor.CopyWithNewOpacity(0.92f), Left, Top, Width, Height);
+	DrawPanel(Color, Left, Top, BarWidth, Height);
 
 	if (Hotspot->Image)
 	{
@@ -165,22 +195,109 @@ void ATfgHUD::DrawOpenHotspot(const ATfgPlayerController& Controller)
 	const float TextLeft = Left + BarWidth + Padding;
 	const float TextTop = Top + Padding;
 	const FString Title = GetDisplayTitle(*Hotspot);
-	const float TitleHeight = 40.f * FMath::Min(1.f, TextWidth / GetLabelWidth(Title, 40.f)); // Un título largo se encoge
-	DrawLabel(Title, FLinearColor::White, TextLeft, TextTop, TitleHeight);
-	DrawLabel(Hotspot->GetTypeName().ToString(), Color, TextLeft, TextTop + 45.f, 26.f);
+	const float TitleSize = 42.f * FMath::Min(1.f, TextWidth / GetTextWidth(Title, 42.f, TEXT("BoldCondensed"))); // Un título largo se encoge
+	DrawStyledText(Hotspot->GetTypeName().ToString().ToUpper(), Color, TextLeft, TextTop + 8.f, 17.f, TEXT("Bold"), 180);
+	DrawStyledText(Title, FLinearColor::White, TextLeft, TextTop + 50.f, TitleSize, TEXT("BoldCondensed"));
 	for (int32 Index = 0; Index < Lines.Num(); ++Index)
 	{
-		DrawLabel(Lines[Index].Value, FLinearColor::White, TextLeft, TextTop + DescriptionTop + LineHeight * Index, 28.f);
+		DrawStyledText(Lines[Index], TextColor, TextLeft, TextTop + DescriptionTop + LineHeight * (Index + 0.5f), DescriptionSize, TEXT("Regular"));
 	}
 }
 
 void ATfgHUD::DrawMessage()
 {
-	const float Width = GetLabelWidth(Message, 34.f) + 60.f;
+	constexpr float Size = 25.f;
+	const float Width = GetTextWidth(Message, Size, TEXT("Medium")) + 56.f;
 	const float Left = (Canvas->ClipX / Unit - Width) / 2.f;
-	DrawRect(PanelColor, Left * Unit, 110.f * Unit, Width * Unit, 60.f * Unit);
-	DrawRect(MessageColor, Left * Unit, 166.f * Unit, Width * Unit, 4.f * Unit);
-	DrawCenteredLabel(Message, MessageColor, 120.f, 34.f);
+	DrawPanel(PanelColor, Left, 110.f, Width, 58.f);
+	DrawPanel(MessageColor, Left, 110.f, 6.f, 58.f);
+	DrawStyledText(Message, FLinearColor::White, Left + 30.f, 139.f, Size, TEXT("Medium"));
+}
+
+void ATfgHUD::DrawKeyHints(const FString& Title, const TArray<TPair<FString, FString>>& Hints, float Y)
+{
+	const float ScreenWidth = Canvas->ClipX / Unit;
+	float Scale = 1.f;
+	const auto GetWidth = [&]
+	{
+		float Width = Title.IsEmpty() ? 0.f : GetTextWidth(Title, 17.f * Scale, TEXT("Bold"), 150) + 28.f * Scale;
+		for (const TPair<FString, FString>& Hint : Hints)
+		{
+			Width += GetKeyWidth(Hint.Key, 16.f * Scale) + 8.f * Scale + GetTextWidth(Hint.Value, 19.f * Scale, TEXT("Regular"));
+		}
+		return Width + 28.f * Scale * (Hints.Num() - 1);
+	};
+	Scale = FMath::Min(1.f, (ScreenWidth - 72.f) / GetWidth()); // En ventanas estrechas se encoge
+
+	const float Width = GetWidth();
+	float X = (ScreenWidth - Width) / 2.f;
+	DrawPanel(PanelColor.CopyWithNewOpacity(0.72f), X - 20.f, Y - 21.f, Width + 40.f, 42.f);
+	if (!Title.IsEmpty())
+	{
+		DrawStyledText(Title, AccentColor, X, Y, 17.f * Scale, TEXT("Bold"), 150);
+		X += GetTextWidth(Title, 17.f * Scale, TEXT("Bold"), 150) + 28.f * Scale;
+	}
+	for (const TPair<FString, FString>& Hint : Hints)
+	{
+		X += DrawKey(Hint.Key, X, Y, 16.f * Scale) + 8.f * Scale;
+		DrawStyledText(Hint.Value, TextColor, X, Y, 19.f * Scale, TEXT("Regular"));
+		X += GetTextWidth(Hint.Value, 19.f * Scale, TEXT("Regular")) + 28.f * Scale;
+	}
+}
+
+float ATfgHUD::DrawKey(const FString& Key, float X, float Y, float Size)
+{
+	const float Width = GetKeyWidth(Key, Size);
+	const float Height = Size * 1.6f;
+	DrawPanel(FLinearColor(1.f, 1.f, 1.f, 0.16f), X, Y - Height / 2.f, Width, Height);
+	DrawStyledText(Key, FLinearColor::White, X + Width / 2.f, Y, Size, TEXT("Bold"), 0, true);
+	return Width;
+}
+
+float ATfgHUD::GetKeyWidth(const FString& Key, float Size) const
+{
+	return FMath::Max(Size * 1.6f, GetTextWidth(Key, Size, TEXT("Bold")) + Size);
+}
+
+void ATfgHUD::DrawPanel(const FLinearColor& Color, float X, float Y, float Width, float Height)
+{
+	DrawGradient(FBox2D(FVector2D(X, Y) * Unit, FVector2D(X + Width, Y + Height) * Unit), Color, Color);
+}
+
+float ATfgHUD::GetTextWidth(const FString& Text, float Size, FName Typeface, int32 Spacing) const
+{
+	const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle(Typeface, Size * Unit * 0.75f);
+	const double Pixels = FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Text, Font).X;
+	return float(Pixels) / Unit + Spacing * Size / 1000.f * Text.Len();
+}
+
+TArray<FString> ATfgHUD::WrapText(const FString& Text, float Width, float Size, FName Typeface) const
+{
+	TArray<FString> Paragraphs;
+	Text.ParseIntoArrayLines(Paragraphs, false);
+
+	TArray<FString> Lines;
+	for (const FString& Paragraph : Paragraphs)
+	{
+		TArray<FString> Words;
+		Paragraph.ParseIntoArrayWS(Words);
+		FString Line;
+		for (const FString& Word : Words)
+		{
+			const FString Longer = Line.IsEmpty() ? Word : Line + TEXT(" ") + Word;
+			if (!Line.IsEmpty() && GetTextWidth(Longer, Size, Typeface) > Width)
+			{
+				Lines.Add(Line);
+				Line = Word;
+			}
+			else
+			{
+				Line = Longer;
+			}
+		}
+		Lines.Add(Line);
+	}
+	return Lines;
 }
 
 void ATfgHUD::DrawMenu(ATfgPlayerController& Controller)
@@ -193,6 +310,7 @@ void ATfgHUD::DrawMenu(ATfgPlayerController& Controller)
 	const int32 Selected = Controller.GetSelectedMenuItem();
 	const bool bJustOpened = MenuOpacity == 0.f;
 	MenuOpacity = FMath::Min(1.f, MenuOpacity + FMath::Max(0.01f, float(FApp::GetDeltaTime()) / 0.18f));
+	DrawOpacity = MenuOpacity;
 
 	// La escena queda a la vista a la derecha, para apreciar los cambios de calidad.
 	const FLinearColor Shade(0.004f, 0.006f, 0.01f);
@@ -200,8 +318,8 @@ void ATfgHUD::DrawMenu(ATfgPlayerController& Controller)
 	DrawGradient(FBox2D(FVector2D::ZeroVector, FVector2D(PanelRight, Canvas->ClipY)), Shade.CopyWithNewOpacity(0.97f), Shade.CopyWithNewOpacity(0.92f));
 	DrawGradient(FBox2D(FVector2D(PanelRight, 0.0), FVector2D(PanelRight + 340.f * Unit, Canvas->ClipY)), Shade.CopyWithNewOpacity(0.92f), Shade.CopyWithNewOpacity(0.f));
 
-	DrawMenuText(TEXT("PITIEGUA EN 3D GAUSSIAN SPLATTING"), MenuAccent, Left, 104.f, 18.f, TEXT("Bold"), 180);
-	DrawMenuText(TEXT("PAUSA"), FLinearColor::White, Left, 160.f, 76.f, TEXT("BoldCondensed"), 40);
+	DrawStyledText(TEXT("PITIEGUA EN 3D GAUSSIAN SPLATTING"), AccentColor, Left, 104.f, 18.f, TEXT("Bold"), 180);
+	DrawStyledText(TEXT("PAUSA"), FLinearColor::White, Left, 160.f, 76.f, TEXT("BoldCondensed"), 40);
 
 	MenuItemBoxes.Reset();
 	QualityBoxes.Reset();
@@ -210,7 +328,7 @@ void ATfgHUD::DrawMenu(ATfgPlayerController& Controller)
 	{
 		if (!Item.Section.IsEmpty())
 		{
-			DrawMenuText(Item.Section, MenuDimText, Left, Y + 36.f, 16.f, TEXT("Bold"), 200);
+			DrawStyledText(Item.Section, DimTextColor, Left, Y + 36.f, 16.f, TEXT("Bold"), 200);
 			Y += SectionHeight;
 		}
 		MenuItemBoxes.Emplace(FVector2D(Left - 24.f, Y) * Unit, FVector2D(Left + Width, Y + RowHeight) * Unit);
@@ -231,22 +349,22 @@ void ATfgHUD::DrawMenu(ATfgPlayerController& Controller)
 	const FBox2D& Target = MenuItemBoxes[Selected];
 	HighlightY = bJustOpened ? Target.Min.Y : FMath::FInterpTo(HighlightY, Target.Min.Y, FApp::GetDeltaTime(), 22.f);
 	const FBox2D Highlight(FVector2D(Target.Min.X, HighlightY), FVector2D(Target.Max.X, HighlightY + RowHeight * Unit));
-	DrawGradient(Highlight, MenuAccent.CopyWithNewOpacity(0.28f), MenuAccent.CopyWithNewOpacity(0.02f));
-	DrawGradient(FBox2D(Highlight.Min, FVector2D(Highlight.Min.X + 4.f * Unit, Highlight.Max.Y)), MenuAccent, MenuAccent);
+	DrawGradient(Highlight, AccentColor.CopyWithNewOpacity(0.28f), AccentColor.CopyWithNewOpacity(0.02f));
+	DrawGradient(FBox2D(Highlight.Min, FVector2D(Highlight.Min.X + 4.f * Unit, Highlight.Max.Y)), AccentColor, AccentColor);
 
 	for (int32 Index = 0; Index < Items.Num(); ++Index)
 	{
 		const FBox2D& Row = MenuItemBoxes[Index];
-		DrawMenuText(Items[Index].Label, Index == Selected ? FLinearColor::White : MenuText, Left, Row.GetCenter().Y / Unit, 27.f, Index == Selected ? TEXT("Medium") : TEXT("Regular"));
+		DrawStyledText(Items[Index].Label, Index == Selected ? FLinearColor::White : TextColor, Left, Row.GetCenter().Y / Unit, 27.f, Index == Selected ? TEXT("Medium") : TEXT("Regular"));
 		if (Items[Index].bIsQuality)
 		{
 			DrawQualitySelector(Row);
 		}
 	}
 
-	DrawGradient(FBox2D(FVector2D(Left, 938.f) * Unit, FVector2D(Left + Width, 939.5f) * Unit), MenuDimText, MenuDimText.CopyWithNewOpacity(0.f));
-	DrawMenuText(Items[Selected].Hint, MenuText, Left, 968.f, 22.f, TEXT("Regular"));
-	DrawMenuText(Items[Selected].bIsQuality ? TEXT("Izquierda / Derecha  Cambiar      Esc / P  Cerrar") : TEXT("Arriba / Abajo  Elegir      Intro  Aceptar      Esc / P  Cerrar"), MenuDimText, Left, 1008.f, 18.f, TEXT("Medium"), 20);
+	DrawGradient(FBox2D(FVector2D(Left, 938.f) * Unit, FVector2D(Left + Width, 939.5f) * Unit), DimTextColor, DimTextColor.CopyWithNewOpacity(0.f));
+	DrawStyledText(Items[Selected].Hint, TextColor, Left, 968.f, 22.f, TEXT("Regular"));
+	DrawStyledText(Items[Selected].bIsQuality ? TEXT("Izquierda / Derecha  Cambiar      Esc / P  Cerrar") : TEXT("Arriba / Abajo  Elegir      Intro  Aceptar      Esc / P  Cerrar"), DimTextColor, Left, 1008.f, 18.f, TEXT("Medium"), 20);
 }
 
 void ATfgHUD::DrawQualitySelector(const FBox2D& Row)
@@ -267,17 +385,19 @@ void ATfgHUD::DrawQualitySelector(const FBox2D& Row)
 	for (int32 Index = 0; Index < Names.Num(); ++Index)
 	{
 		const bool bActive = Names[Index] == Current;
-		const FLinearColor Fill = bActive ? MenuAccent : FLinearColor(1.f, 1.f, 1.f, Index == Hovered ? 0.16f : 0.06f);
+		const FLinearColor Fill = bActive ? AccentColor : FLinearColor(1.f, 1.f, 1.f, Index == Hovered ? 0.16f : 0.06f);
 		DrawGradient(QualityBoxes[Index], Fill, Fill);
 		const FVector2D Centre = QualityBoxes[Index].GetCenter() / Unit;
-		DrawMenuText(Names[Index], bActive ? FLinearColor(0.01f, 0.01f, 0.015f) : MenuText, Centre.X, Centre.Y, 21.f, bActive ? TEXT("Bold") : TEXT("Medium"), 0, true);
+		DrawStyledText(Names[Index], bActive ? FLinearColor(0.01f, 0.01f, 0.015f) : TextColor, Centre.X, Centre.Y, 21.f, bActive ? TEXT("Bold") : TEXT("Medium"), 0, true);
 	}
 }
 
-void ATfgHUD::DrawMenuText(const FString& Text, const FLinearColor& Color, float X, float Y, float Size, FName Typeface, int32 Spacing, bool bCentred)
+void ATfgHUD::DrawStyledText(const FString& Text, const FLinearColor& Color, float X, float Y, float Size, FName Typeface, int32 Spacing, bool bCentred)
 {
 	const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle(Typeface, Size * Unit * 0.75f); // De píxeles a puntos
-	FCanvasTextItem Item(FVector2D(X, Y) * Unit, FText::FromString(Text), Font, Color.CopyWithNewOpacity(Color.A * MenuOpacity));
+	// Se ajusta a píxeles enteros para que no se vea borroso.
+	const FVector2D Position(FMath::RoundToDouble(X * Unit), FMath::RoundToDouble(Y * Unit));
+	FCanvasTextItem Item(Position, FText::FromString(Text), Font, Color.CopyWithNewOpacity(Color.A * DrawOpacity));
 	Item.Font = GEngine->GetMediumFont(); // Sin una fuente del motor no dibuja nada, aunque se vea la de Slate
 	Item.HorizSpacingAdjust = Spacing * Size * Unit / 1000.f;
 	Item.bCentreX = bCentred;
@@ -289,8 +409,8 @@ void ATfgHUD::DrawGradient(const FBox2D& Box, const FLinearColor& Left, const FL
 {
 	const FVector2D TopRight(Box.Max.X, Box.Min.Y);
 	const FVector2D BottomLeft(Box.Min.X, Box.Max.Y);
-	const FLinearColor Start = Left.CopyWithNewOpacity(Left.A * MenuOpacity);
-	const FLinearColor End = Right.CopyWithNewOpacity(Right.A * MenuOpacity);
+	const FLinearColor Start = Left.CopyWithNewOpacity(Left.A * DrawOpacity);
+	const FLinearColor End = Right.CopyWithNewOpacity(Right.A * DrawOpacity);
 
 	FCanvasUVTri Upper;
 	Upper.V0_Pos = Box.Min;
@@ -326,30 +446,4 @@ int32 ATfgHUD::FindBoxUnderMouse(const TArray<FBox2D>& Boxes) const
 	return PlayerOwner && PlayerOwner->GetMousePosition(Mouse.X, Mouse.Y)
 		? Boxes.IndexOfByPredicate([&Mouse](const FBox2D& Box) { return Box.IsInside(Mouse); })
 		: INDEX_NONE;
-}
-
-void ATfgHUD::DrawLabel(const FString& Text, const FLinearColor& Color, float X, float Y, float Height)
-{
-	const float Scale = GetFontScale(Height);
-	const float Shadow = FMath::Max(1.f, 2.f * Unit);
-	DrawText(Text, FLinearColor::Black, X * Unit + Shadow, Y * Unit + Shadow, nullptr, Scale);
-	DrawText(Text, Color, X * Unit, Y * Unit, nullptr, Scale);
-}
-
-void ATfgHUD::DrawCenteredLabel(const FString& Text, const FLinearColor& Color, float Y, float Height)
-{
-	DrawLabel(Text, Color, (Canvas->ClipX / Unit - GetLabelWidth(Text, Height)) / 2.f, Y, Height);
-}
-
-float ATfgHUD::GetLabelWidth(const FString& Text, float Height) const
-{
-	float Width = 0.f;
-	float Unused = 0.f;
-	GetTextSize(Text, Width, Unused, nullptr, GetFontScale(Height));
-	return Width / Unit;
-}
-
-float ATfgHUD::GetFontScale(float Height) const
-{
-	return Height * Unit / GEngine->GetMediumFont()->GetMaxCharHeight();
 }
