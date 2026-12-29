@@ -60,6 +60,12 @@ void ATfgPlayerController::SetupInputComponent()
 		Binding.KeyDelegate.GetDelegateForManualSet().BindUObject(this, &ATfgPlayerController::MoveMenuSelection, Arrow.Value);
 		MenuInput->KeyBindings.Add(MoveTemp(Binding));
 	}
+	for (const TPair<FKey, int32>& Arrow : { TPair<FKey, int32>(EKeys::Left, -1), TPair<FKey, int32>(EKeys::Right, 1) })
+	{
+		FInputKeyBinding Binding(FInputChord(Arrow.Key), IE_Pressed);
+		Binding.KeyDelegate.GetDelegateForManualSet().BindUObject(this, &ATfgPlayerController::ChangeMenuValue, Arrow.Value);
+		MenuInput->KeyBindings.Add(MoveTemp(Binding));
+	}
 	for (FInputKeyBinding& Binding : MenuInput->KeyBindings)
 	{
 		Binding.bExecuteWhenPaused = true;
@@ -74,18 +80,19 @@ void ATfgPlayerController::OpenMenu()
 		return;
 	}
 
+	const bool bLeavesFreeCamera = IsFreeCamera() && !(IsTouring() && bTourFromWalking);
 	MenuItems = {
-		{ TEXT("Reanudar"), [] {} },
-		{ TEXT("Ir al hotspot 1: Historia"), [this] { GoToHotspot(EHotspotType::Historia); } },
-		{ TEXT("Ir al hotspot 2: Arquitectura"), [this] { GoToHotspot(EHotspotType::Arquitectura); } },
-		{ TEXT("Ir al hotspot 3: Detalle técnico"), [this] { GoToHotspot(EHotspotType::DetalleTecnico); } },
-		{ TEXT("Mostrar/ocultar colisiones"), [this] { ToggleProxyCollision(); } },
-		{ IsFreeCamera() && !(IsTouring() && bTourFromWalking) ? TEXT("Volver a primera persona") : TEXT("Modo cámara libre"), [this] { ToggleFreeCamera(); } },
-		{ IsTouring() ? TEXT("Detener el tour") : TEXT("Tour automático"), [this] { ToggleTour(false); } },
-		{ TEXT("Cambiar calidad gráfica (") + UTfgMetricsLibrary::GetQualityPreset() + TEXT(")"), [this] { ChangeQuality(); } },
+		{ TEXT("Reanudar"), TEXT("Vuelve a la visita."), [] {} },
+		{ TEXT("Historia"), TEXT("Te lleva al punto de interés de Historia."), [this] { GoToHotspot(EHotspotType::Historia); }, TEXT("RECORRIDO") },
+		{ TEXT("Arquitectura"), TEXT("Te lleva al punto de interés de Arquitectura."), [this] { GoToHotspot(EHotspotType::Arquitectura); } },
+		{ TEXT("Detalle técnico"), TEXT("Te lleva al punto de interés de Detalle técnico."), [this] { GoToHotspot(EHotspotType::DetalleTecnico); } },
+		{ IsTouring() ? TEXT("Detener el tour") : TEXT("Tour automático"), TEXT("La cámara recorre sola los puntos de interés."), [this] { ToggleTour(false); } },
+		{ bLeavesFreeCamera ? TEXT("Volver a primera persona") : TEXT("Cámara libre"), bLeavesFreeCamera ? TEXT("Recupera al personaje donde lo dejaste.") : TEXT("Vuela por la escena sin colisiones."), [this] { ToggleFreeCamera(); }, TEXT("VISUALIZACIÓN") },
+		{ TEXT("Mostrar u ocultar colisiones"), TEXT("Enseña las cajas invisibles que sostienen al visitante."), [this] { ToggleProxyCollision(); } },
+		{ TEXT("Calidad"), TEXT("Cambia la calidad gráfica al momento, sin salir del menú."), [this] { StepQuality(1); }, FString(), true },
 		// Espera un segundo para medir la escena y no el menú.
-		{ TEXT("Exportar benchmark CSV"), [this] { GetWorldTimerManager().SetTimer(BenchmarkTimer, this, &ATfgPlayerController::SaveBenchmark, 1.f); } },
-		{ TEXT("Salir del juego"), [this] { UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false); } }
+		{ TEXT("Exportar medición"), TEXT("Guarda los FPS, la VRAM y las gaussianas en el CSV."), [this] { GetWorldTimerManager().SetTimer(BenchmarkTimer, this, &ATfgPlayerController::SaveBenchmark, 1.f); }, TEXT("APLICACIÓN") },
+		{ TEXT("Salir"), TEXT("Cierra la aplicación."), [this] { UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false); } }
 	};
 	SelectedMenuItem = 0;
 
@@ -112,8 +119,22 @@ void ATfgPlayerController::MoveMenuSelection(int32 Step)
 	SelectedMenuItem = (SelectedMenuItem + Step + MenuItems.Num()) % MenuItems.Num();
 }
 
+void ATfgPlayerController::ChangeMenuValue(int32 Step)
+{
+	if (MenuItems[SelectedMenuItem].bIsQuality)
+	{
+		StepQuality(Step);
+	}
+}
+
 void ATfgPlayerController::ClickMenu()
 {
+	const int32 Preset = GetHUD<ATfgHUD>()->FindQualityUnderMouse();
+	if (Preset != INDEX_NONE)
+	{
+		UTfgMetricsLibrary::SetQualityPreset(Preset);
+		return;
+	}
 	const int32 Index = GetHUD<ATfgHUD>()->FindMenuItemUnderMouse();
 	if (MenuItems.IsValidIndex(Index))
 	{
@@ -125,7 +146,10 @@ void ATfgPlayerController::ClickMenu()
 void ATfgPlayerController::RunSelectedMenuItem()
 {
 	const TFunction<void()> Action = MenuItems[SelectedMenuItem].Action;
-	CloseMenu();
+	if (!MenuItems[SelectedMenuItem].bIsQuality)
+	{
+		CloseMenu();
+	}
 	Action();
 }
 
@@ -485,12 +509,21 @@ void ATfgPlayerController::BeginPlay()
 	}
 
 	// Unreal recuerda el último perfil usado. Se empieza siempre en Alto para no llevarse una sorpresa.
-	UTfgMetricsLibrary::SetHighQualityPreset();
+	UTfgMetricsLibrary::SetQualityPreset(UTfgMetricsLibrary::GetQualityPresetNames().Num() - 1);
+}
+
+void ATfgPlayerController::StepQuality(int32 Step)
+{
+	const TArray<FString> Names = UTfgMetricsLibrary::GetQualityPresetNames();
+	const int32 Current = Names.Find(UTfgMetricsLibrary::GetQualityPreset());
+	// Desde una calidad personalizada se empieza por un extremo.
+	UTfgMetricsLibrary::SetQualityPreset(Current == INDEX_NONE ? (Step > 0 ? 0 : Names.Num() - 1) : (Current + Step + Names.Num()) % Names.Num());
 }
 
 void ATfgPlayerController::ChangeQuality()
 {
-	ShowMessage(TEXT("Calidad gráfica: ") + UTfgMetricsLibrary::NextQualityPreset());
+	StepQuality(1);
+	ShowMessage(TEXT("Calidad gráfica: ") + UTfgMetricsLibrary::GetQualityPreset());
 }
 
 void ATfgPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)

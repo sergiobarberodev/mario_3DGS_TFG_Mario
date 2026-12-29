@@ -14,7 +14,13 @@ enum class EHotspotType : uint8;
 struct FTfgMenuItem
 {
 	FString Label;
+	/** Explicación que aparece al elegirla. */
+	FString Hint;
 	TFunction<void()> Action;
+	/** Título del grupo que empieza en esta opción, si empieza alguno. */
+	FString Section;
+	/** Muestra los perfiles gráficos y se cambia sin cerrar el menú. */
+	bool bIsQuality = false;
 };
 
 /**
@@ -81,6 +87,8 @@ private:
 	bool SetTourStop(int32 Index);
 	void UpdateTour(float DeltaTime);
 	void StopTour();
+	/** Pasa al perfil gráfico siguiente (1) o al anterior (-1), dando la vuelta. */
+	void StepQuality(int32 Step);
 	void ChangeQuality();
 	void ToggleProxyCollision();
 	void SaveBenchmark();
@@ -89,8 +97,10 @@ private:
 	void OpenMenu();
 	void CloseMenu();
 	void MoveMenuSelection(int32 Step);
+	/** Flechas izquierda y derecha: solo actúan sobre la calidad. */
+	void ChangeMenuValue(int32 Step);
 	void ClickMenu();
-	/** Cierra el menú y ejecuta la opción elegida. */
+	/** Ejecuta la opción elegida. Todas cierran antes el menú, salvo la calidad. */
 	void RunSelectedMenuItem();
 
 	TWeakObjectPtr<AHotspotActor> OpenHotspot;

@@ -43,16 +43,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "TFG|Metrics")
 	static FString GetQualityPreset();
 
-	/**
-	 * Pasa al siguiente perfil gráfico: Bajo, Medio, Alto y vuelta a empezar.
-	 * @return El perfil que queda activo.
-	 */
-	UFUNCTION(BlueprintCallable, Category = "TFG|Metrics")
-	static FString NextQualityPreset();
+	/** Nombres de los perfiles gráficos, de menor a mayor calidad. */
+	UFUNCTION(BlueprintPure, Category = "TFG|Metrics")
+	static TArray<FString> GetQualityPresetNames();
 
-	/** Activa el perfil Alto. */
+	/** Activa un perfil gráfico por su posición en GetQualityPresetNames. */
 	UFUNCTION(BlueprintCallable, Category = "TFG|Metrics")
-	static void SetHighQualityPreset();
+	static void SetQualityPreset(int32 Index);
 
 	/**
 	 * Alterna la visibilidad de los actores con el tag "ProxyCollision" sin tocar su colisión.

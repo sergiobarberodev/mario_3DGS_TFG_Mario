@@ -132,41 +132,44 @@ bool UTfgMetricsLibrary::ExportBenchmarkSnapshotToCSV(const UObject* WorldContex
 	return FFileHelper::SaveStringToFile(Text, *FilePath, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM, &IFileManager::Get(), FILEWRITE_Append);
 }
 
-/** Aplica un nivel general de escalabilidad de Unreal: 0 = Low, 1 = Medium, 3 = Epic. */
-static void ApplyScalabilityLevel(int32 Level)
+/** Perfiles gráficos, con el nivel general de escalabilidad de Unreal al que corresponden. */
+static const TPair<const TCHAR*, int32> QualityPresets[] = {
+	{ TEXT("Bajo"), 0 }, // Low
+	{ TEXT("Medio"), 1 }, // Medium
+	{ TEXT("Alto"), 3 } // Epic
+};
+
+TArray<FString> UTfgMetricsLibrary::GetQualityPresetNames()
 {
-	if (UGameUserSettings* const Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr)
+	TArray<FString> Names;
+	for (const TPair<const TCHAR*, int32>& Preset : QualityPresets)
 	{
-		Settings->SetOverallScalabilityLevel(Level);
-		Settings->ApplyNonResolutionSettings();
+		Names.Add(Preset.Key);
 	}
+	return Names;
 }
 
 FString UTfgMetricsLibrary::GetQualityPreset()
 {
-	switch (Scalability::GetQualityLevels().GetSingleQualityLevel())
+	const int32 Level = Scalability::GetQualityLevels().GetSingleQualityLevel();
+	for (const TPair<const TCHAR*, int32>& Preset : QualityPresets)
 	{
-	case 0:
-		return TEXT("Bajo");
-	case 1:
-		return TEXT("Medio");
-	case 3:
-		return TEXT("Alto");
-	default:
-		return TEXT("Personalizado");
+		if (Preset.Value == Level)
+		{
+			return Preset.Key;
+		}
 	}
+	return TEXT("Personalizado");
 }
 
-FString UTfgMetricsLibrary::NextQualityPreset()
+void UTfgMetricsLibrary::SetQualityPreset(int32 Index)
 {
-	const int32 Current = Scalability::GetQualityLevels().GetSingleQualityLevel();
-	ApplyScalabilityLevel(Current == 0 ? 1 : Current == 1 ? 3 : 0);
-	return GetQualityPreset();
-}
-
-void UTfgMetricsLibrary::SetHighQualityPreset()
-{
-	ApplyScalabilityLevel(3);
+	UGameUserSettings* const Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
+	if (Settings && Index >= 0 && Index < UE_ARRAY_COUNT(QualityPresets))
+	{
+		Settings->SetOverallScalabilityLevel(QualityPresets[Index].Value);
+		Settings->ApplyNonResolutionSettings();
+	}
 }
 
 bool UTfgMetricsLibrary::ToggleProxyCollisionVisibility(const UObject* WorldContextObject)

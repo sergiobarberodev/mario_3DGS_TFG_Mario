@@ -1,4 +1,5 @@
 #include "TfgHUD.h"
+#include "CanvasItem.h"
 #include "CanvasTypes.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
@@ -6,11 +7,17 @@
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Fonts/SlateFontInfo.h"
 #include "HotspotActor.h"
+#include "Misc/App.h"
+#include "Styling/CoreStyle.h"
 #include "TfgMetricsLibrary.h"
 #include "TfgPlayerController.h"
 
 static const FLinearColor PanelColor(0.f, 0.f, 0.f, 0.7f);
+static const FLinearColor MenuAccent(0.72f, 0.36f, 0.09f); // Piedra dorada
+static const FLinearColor MenuText(0.75f, 0.77f, 0.8f);
+static const FLinearColor MenuDimText(0.32f, 0.35f, 0.4f);
 
 static FString GetDisplayTitle(const AHotspotActor& Hotspot)
 {
@@ -37,6 +44,7 @@ void ATfgHUD::DrawHUD()
 		return;
 	}
 	LastMousePosition.Reset();
+	MenuOpacity = 0.f;
 
 	DrawMetrics();
 	if (Controller)
@@ -177,19 +185,36 @@ void ATfgHUD::DrawMessage()
 
 void ATfgHUD::DrawMenu(ATfgPlayerController& Controller)
 {
-	constexpr float Width = 620.f;
-	constexpr float ItemHeight = 62.f;
-	constexpr float HeaderHeight = 110.f;
+	constexpr float Left = 96.f;
+	constexpr float Width = 600.f;
+	constexpr float RowHeight = 50.f;
+	constexpr float SectionHeight = 58.f;
 	const TArray<FTfgMenuItem>& Items = Controller.GetMenuItems();
-	const float Height = HeaderHeight + ItemHeight * Items.Num() + 25.f;
-	const float Left = (Canvas->ClipX / Unit - Width) / 2.f;
-	const float Top = (1080.f - Height) / 2.f;
+	const int32 Selected = Controller.GetSelectedMenuItem();
+	const bool bJustOpened = MenuOpacity == 0.f;
+	MenuOpacity = FMath::Min(1.f, MenuOpacity + FMath::Max(0.01f, float(FApp::GetDeltaTime()) / 0.18f));
+
+	// La escena queda a la vista a la derecha, para apreciar los cambios de calidad.
+	const FLinearColor Shade(0.004f, 0.006f, 0.01f);
+	const float PanelRight = (Left + Width + 60.f) * Unit;
+	DrawGradient(FBox2D(FVector2D::ZeroVector, FVector2D(PanelRight, Canvas->ClipY)), Shade.CopyWithNewOpacity(0.97f), Shade.CopyWithNewOpacity(0.92f));
+	DrawGradient(FBox2D(FVector2D(PanelRight, 0.0), FVector2D(PanelRight + 340.f * Unit, Canvas->ClipY)), Shade.CopyWithNewOpacity(0.92f), Shade.CopyWithNewOpacity(0.f));
+
+	DrawMenuText(TEXT("PITIEGUA EN 3D GAUSSIAN SPLATTING"), MenuAccent, Left, 104.f, 18.f, TEXT("Bold"), 180);
+	DrawMenuText(TEXT("PAUSA"), FLinearColor::White, Left, 160.f, 76.f, TEXT("BoldCondensed"), 40);
 
 	MenuItemBoxes.Reset();
-	for (int32 Index = 0; Index < Items.Num(); ++Index)
+	QualityBoxes.Reset();
+	float Y = 226.f;
+	for (const FTfgMenuItem& Item : Items)
 	{
-		const FVector2D Corner(Left + 25.f, Top + HeaderHeight + ItemHeight * Index);
-		MenuItemBoxes.Emplace(Corner * Unit, (Corner + FVector2D(Width - 50.f, ItemHeight - 8.f)) * Unit);
+		if (!Item.Section.IsEmpty())
+		{
+			DrawMenuText(Item.Section, MenuDimText, Left, Y + 36.f, 16.f, TEXT("Bold"), 200);
+			Y += SectionHeight;
+		}
+		MenuItemBoxes.Emplace(FVector2D(Left - 24.f, Y) * Unit, FVector2D(Left + Width, Y + RowHeight) * Unit);
+		Y += RowHeight;
 	}
 
 	FVector2D Mouse;
@@ -203,24 +228,103 @@ void ATfgHUD::DrawMenu(ATfgPlayerController& Controller)
 		LastMousePosition = Mouse;
 	}
 
-	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.5f), 0.f, 0.f, Canvas->ClipX, Canvas->ClipY);
-	DrawRect(PanelColor, Left * Unit, Top * Unit, Width * Unit, Height * Unit);
-	DrawCenteredLabel(TEXT("Pausa"), FLinearColor::White, Top + 28.f, 48.f);
+	const FBox2D& Target = MenuItemBoxes[Selected];
+	HighlightY = bJustOpened ? Target.Min.Y : FMath::FInterpTo(HighlightY, Target.Min.Y, FApp::GetDeltaTime(), 22.f);
+	const FBox2D Highlight(FVector2D(Target.Min.X, HighlightY), FVector2D(Target.Max.X, HighlightY + RowHeight * Unit));
+	DrawGradient(Highlight, MenuAccent.CopyWithNewOpacity(0.28f), MenuAccent.CopyWithNewOpacity(0.02f));
+	DrawGradient(FBox2D(Highlight.Min, FVector2D(Highlight.Min.X + 4.f * Unit, Highlight.Max.Y)), MenuAccent, MenuAccent);
+
 	for (int32 Index = 0; Index < Items.Num(); ++Index)
 	{
-		const bool bSelected = Index == Controller.GetSelectedMenuItem();
-		const FBox2D& Box = MenuItemBoxes[Index];
-		DrawRect(bSelected ? FLinearColor(1.f, 0.55f, 0.1f, 0.9f) : FLinearColor(1.f, 1.f, 1.f, 0.08f), Box.Min.X, Box.Min.Y, Box.GetSize().X, Box.GetSize().Y);
-		DrawCenteredLabel(Items[Index].Label, FLinearColor::White, Box.Min.Y / Unit + 11.f, 30.f);
+		const FBox2D& Row = MenuItemBoxes[Index];
+		DrawMenuText(Items[Index].Label, Index == Selected ? FLinearColor::White : MenuText, Left, Row.GetCenter().Y / Unit, 27.f, Index == Selected ? TEXT("Medium") : TEXT("Regular"));
+		if (Items[Index].bIsQuality)
+		{
+			DrawQualitySelector(Row);
+		}
 	}
-	DrawCenteredLabel(TEXT("[Flechas] o ratón: elegir | [Intro] o clic: aceptar | [Esc/P] Reanudar"), FLinearColor::White, 1035.f, 24.f);
+
+	DrawGradient(FBox2D(FVector2D(Left, 938.f) * Unit, FVector2D(Left + Width, 939.5f) * Unit), MenuDimText, MenuDimText.CopyWithNewOpacity(0.f));
+	DrawMenuText(Items[Selected].Hint, MenuText, Left, 968.f, 22.f, TEXT("Regular"));
+	DrawMenuText(Items[Selected].bIsQuality ? TEXT("Izquierda / Derecha  Cambiar      Esc / P  Cerrar") : TEXT("Arriba / Abajo  Elegir      Intro  Aceptar      Esc / P  Cerrar"), MenuDimText, Left, 1008.f, 18.f, TEXT("Medium"), 20);
+}
+
+void ATfgHUD::DrawQualitySelector(const FBox2D& Row)
+{
+	constexpr float SegmentWidth = 104.f;
+	const TArray<FString> Names = UTfgMetricsLibrary::GetQualityPresetNames();
+	const FString Current = UTfgMetricsLibrary::GetQualityPreset();
+	const double Top = Row.Min.Y + 7.f * Unit;
+	const double Bottom = Row.Max.Y - 7.f * Unit;
+	const double Left = Row.Max.X - (SegmentWidth * Names.Num() + 12.f) * Unit;
+
+	for (int32 Index = 0; Index < Names.Num(); ++Index)
+	{
+		const double X = Left + SegmentWidth * Index * Unit;
+		QualityBoxes.Emplace(FVector2D(X, Top), FVector2D(X + (SegmentWidth - 4.f) * Unit, Bottom));
+	}
+	const int32 Hovered = FindQualityUnderMouse();
+	for (int32 Index = 0; Index < Names.Num(); ++Index)
+	{
+		const bool bActive = Names[Index] == Current;
+		const FLinearColor Fill = bActive ? MenuAccent : FLinearColor(1.f, 1.f, 1.f, Index == Hovered ? 0.16f : 0.06f);
+		DrawGradient(QualityBoxes[Index], Fill, Fill);
+		const FVector2D Centre = QualityBoxes[Index].GetCenter() / Unit;
+		DrawMenuText(Names[Index], bActive ? FLinearColor(0.01f, 0.01f, 0.015f) : MenuText, Centre.X, Centre.Y, 21.f, bActive ? TEXT("Bold") : TEXT("Medium"), 0, true);
+	}
+}
+
+void ATfgHUD::DrawMenuText(const FString& Text, const FLinearColor& Color, float X, float Y, float Size, FName Typeface, int32 Spacing, bool bCentred)
+{
+	const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle(Typeface, Size * Unit * 0.75f); // De píxeles a puntos
+	FCanvasTextItem Item(FVector2D(X, Y) * Unit, FText::FromString(Text), Font, Color.CopyWithNewOpacity(Color.A * MenuOpacity));
+	Item.Font = GEngine->GetMediumFont(); // Sin una fuente del motor no dibuja nada, aunque se vea la de Slate
+	Item.HorizSpacingAdjust = Spacing * Size * Unit / 1000.f;
+	Item.bCentreX = bCentred;
+	Item.bCentreY = true;
+	Canvas->DrawItem(Item);
+}
+
+void ATfgHUD::DrawGradient(const FBox2D& Box, const FLinearColor& Left, const FLinearColor& Right)
+{
+	const FVector2D TopRight(Box.Max.X, Box.Min.Y);
+	const FVector2D BottomLeft(Box.Min.X, Box.Max.Y);
+	const FLinearColor Start = Left.CopyWithNewOpacity(Left.A * MenuOpacity);
+	const FLinearColor End = Right.CopyWithNewOpacity(Right.A * MenuOpacity);
+
+	FCanvasUVTri Upper;
+	Upper.V0_Pos = Box.Min;
+	Upper.V1_Pos = TopRight;
+	Upper.V2_Pos = BottomLeft;
+	Upper.V0_Color = Upper.V2_Color = Start;
+	Upper.V1_Color = End;
+	FCanvasUVTri Lower;
+	Lower.V0_Pos = TopRight;
+	Lower.V1_Pos = Box.Max;
+	Lower.V2_Pos = BottomLeft;
+	Lower.V0_Color = Lower.V1_Color = End;
+	Lower.V2_Color = Start;
+
+	FCanvasTriangleItem Item(TArray<FCanvasUVTri>{ Upper, Lower }, GWhiteTexture);
+	Item.BlendMode = SE_BLEND_Translucent;
+	Canvas->DrawItem(Item);
 }
 
 int32 ATfgHUD::FindMenuItemUnderMouse() const
 {
+	return FindBoxUnderMouse(MenuItemBoxes);
+}
+
+int32 ATfgHUD::FindQualityUnderMouse() const
+{
+	return FindBoxUnderMouse(QualityBoxes);
+}
+
+int32 ATfgHUD::FindBoxUnderMouse(const TArray<FBox2D>& Boxes) const
+{
 	FVector2D Mouse;
 	return PlayerOwner && PlayerOwner->GetMousePosition(Mouse.X, Mouse.Y)
-		? MenuItemBoxes.IndexOfByPredicate([&Mouse](const FBox2D& Box) { return Box.IsInside(Mouse); })
+		? Boxes.IndexOfByPredicate([&Mouse](const FBox2D& Box) { return Box.IsInside(Mouse); })
 		: INDEX_NONE;
 }
 

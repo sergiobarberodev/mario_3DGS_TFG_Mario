@@ -137,7 +137,7 @@ Equivale aproximadamente a la media de los últimos 10 fotogramas. Como es una v
 
 **Registro de mediciones.** `ExportBenchmarkSnapshotToCSV` añade una fila a `Saved/Benchmarks/benchmark.csv` con la fecha y hora, el mapa, los FPS, el tiempo de fotograma, la VRAM, el número de gaussianas y el perfil de calidad (`QualityPreset`). Si el archivo es anterior a esa última columna, la añade sin perder las filas que ya tenía. Si no puede escribir, devuelve `false` y el HUD lo avisa.
 
-**Perfiles de calidad.** `NextQualityPreset` cambia la escalabilidad en ejecución con `UGameUserSettings`. El apartado 4.3 describe los tres perfiles.
+**Perfiles de calidad.** `SetQualityPreset` cambia la escalabilidad en ejecución con `UGameUserSettings`. El apartado 4.3 describe los tres perfiles.
 
 **Colisiones.** `ToggleProxyCollisionVisibility` muestra u oculta los actores con el tag `ProxyCollision`, sin modificar su colisión.
 
@@ -162,7 +162,7 @@ Atiende las teclas y coordina las demás clases.
 
 **Tour automático.** La cámara visita los tres hotspots en orden. Interpolo la posición con `FMath::VInterpTo` y el giro con `FMath::RInterpTo`. Hago que la velocidad de interpolación crezca durante el primer segundo y medio, para que el arranque sea suave, y limito el avance a 15 m/s. Al llegar abro el panel y espero 6 segundos, o lo que dure la locución si es más larga. `T`, el ratón o `W` `A` `S` `D` lo cancelan al instante. Al terminar, el personaje aparece bajo la cámara; si ahí no hay suelo, vuelve a donde estaba.
 
-**Menú de pausa.** Guardo las opciones en una lista, cada una con su texto y su acción, y `ATfgHUD` la dibuja. Puse sus teclas en un `UInputComponent` aparte que bloquea las demás mientras está abierto. La opción de exportar espera un segundo tras cerrar el menú, para medir la escena y no el propio menú.
+**Menú de pausa.** Guardo las opciones en una lista, cada una con su texto, su explicación y su acción, y `ATfgHUD` la dibuja por grupos en un panel a la izquierda, con la escena a la vista. La calidad se cambia ahí mismo con un selector que no cierra el menú, así se ve el efecto al momento. Puse sus teclas en un `UInputComponent` aparte que bloquea las demás mientras está abierto. La opción de exportar espera un segundo tras cerrar el menú, para medir la escena y no el propio menú.
 
 ### 3.5 `ATfgHUD`
 

@@ -34,7 +34,7 @@ Para que suene una locución, importa un `.wav` y asígnalo en **Sound**. Empiez
 | `Tab` | Muestra u oculta las cajas de colisión y avisa de cómo han quedado |
 | `F9` | Añade una fila a `Saved/Benchmarks/benchmark.csv` y lo confirma. Si el CSV está abierto en Excel, avisa en rojo |
 
-En el menú se elige con las flechas e `Intro`, o con el ratón. Mientras está abierto, las demás teclas no hacen nada. **Exportar benchmark CSV** espera un segundo tras cerrarse, para medir la escena y no el menú.
+En el menú se elige con las flechas e `Intro`, o con el ratón. Mientras está abierto, las demás teclas no hacen nada. La **Calidad** se cambia con las flechas izquierda y derecha, con `Intro` o con un clic en Bajo, Medio o Alto, y el menú sigue abierto. **Exportar medición** espera un segundo tras cerrarse, para medir la escena y no el menú.
 
 Dentro del editor, `Esc` detiene el Play antes de que la tecla llegue al juego: usa `P`. En **Standalone Game** y en el `.exe` funcionan las dos.
 
