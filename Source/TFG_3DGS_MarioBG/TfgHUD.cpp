@@ -196,7 +196,7 @@ void ATfgHUD::DrawOpenHotspot(const ATfgPlayerController& Controller)
 	const float TextTop = Top + Padding;
 	const FString Title = GetDisplayTitle(*Hotspot);
 	const float TitleSize = 42.f * FMath::Min(1.f, TextWidth / GetTextWidth(Title, 42.f, TEXT("BoldCondensed"))); // Un título largo se encoge
-	DrawStyledText(Hotspot->GetTypeName().ToString().ToUpper(), Color, TextLeft, TextTop + 8.f, 17.f, TEXT("Bold"), 180);
+	DrawStyledText(Hotspot->GetTypeName().ToUpper().ToString(), Color, TextLeft, TextTop + 8.f, 17.f, TEXT("Bold"), 180);
 	DrawStyledText(Title, FLinearColor::White, TextLeft, TextTop + 50.f, TitleSize, TEXT("BoldCondensed"));
 	for (int32 Index = 0; Index < Lines.Num(); ++Index)
 	{
